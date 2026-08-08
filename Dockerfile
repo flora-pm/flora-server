@@ -20,6 +20,7 @@ RUN apt update \
         git \
         libffi-dev \
         libffi8 \
+        libgoogle-perftools-dev \
         libgmp-dev \
         libgmp10 \
         libncurses-dev \
@@ -74,6 +75,7 @@ RUN ghcup set ghc $GHC_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j fourmolu-$FOURMOLU_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j hlint-$HLINT_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j cabal-gild-$CABAL_GILD_VERSION
+RUN cabal install --install-method=copy --installdir=out/ --semaphore -j ghc-tags-$GHC_TAGS_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j ghcid-$GHCID_VERSION
 
 # This stage is the development environment

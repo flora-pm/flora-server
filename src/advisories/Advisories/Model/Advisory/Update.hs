@@ -5,9 +5,11 @@ module Advisories.Model.Advisory.Update where
 import Data.Maybe (fromJust)
 import Database.PostgreSQL.Entity
 import Database.PostgreSQL.Simple (Only (..))
-import Database.PostgreSQL.Simple.SqlQQ (sql)
+import Database.PostgreSQL.Simple.SqlQQ
 import Effectful
+import Security.Advisories.Core.HsecId
 
+import Advisories.HsecId.Orphans ()
 import Advisories.Model.Advisory.Types
 import Flora.Database
 

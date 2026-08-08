@@ -41,12 +41,13 @@ SELECT s0.hsec_id
        END as fixed
      , s0.published
      , a1.cvss
+     , a1.package_id
 FROM security_advisories AS s0
      INNER JOIN affected_packages AS a1 ON s0.advisory_id = a1.advisory_id
      INNER JOIN affected_version_ranges AS a2 ON a1.affected_package_id = a2.affected_package_id
      INNER JOIN packages AS p3 ON a1.package_id = p3.package_id
 WHERE a1.package_id = ?
-GROUP BY s0.hsec_id, p3.namespace, p3.name, s0.summary, fixed, s0.published, a1.cvss
+GROUP BY s0.hsec_id, p3.namespace, p3.name, s0.summary, fixed, s0.published, a1.cvss, a1.package_id
   |]
       (Only packageId)
 
@@ -62,8 +63,8 @@ searchAdvisoriesQuery =
   [sql|
 WITH results AS (
   SELECT s0.hsec_id
-       , p3.namespace
-       , p3.name
+       , a1.namespace
+       , a1.affected_component
        , s0.summary
        , CASE
            WHEN a2.fixed_version IS NULL
@@ -72,13 +73,13 @@ WITH results AS (
          END as fixed
        , s0.published
        , a1.cvss
+       , a1.package_id
        , word_similarity(s0.summary, ?) as rating
   FROM security_advisories AS s0
        INNER JOIN affected_packages AS a1 ON s0.advisory_id = a1.advisory_id
        INNER JOIN affected_version_ranges AS a2 ON a1.affected_package_id = a2.affected_package_id
-       INNER JOIN packages AS p3 ON a1.package_id = p3.package_id
   WHERE ? <% s0.summary
-  GROUP BY s0.hsec_id, p3.namespace, p3.name, s0.summary, fixed, s0.published, a1.cvss, rating
+  GROUP BY s0.hsec_id, a1.namespace, a1.affected_component, s0.summary, fixed, s0.published, a1.cvss, a1.package_id, rating
   ORDER BY rating desc, s0.summary asc
   OFFSET ?
   LIMIT ?
@@ -86,11 +87,12 @@ WITH results AS (
 
 SELECT r0.hsec_id
      , r0.namespace
-     , r0.name
+     , r0.affected_component
      , r0.summary
      , r0.fixed
      , r0.published
      , r0.cvss
+     , r0.package_id
 FROM results as r0
   |]
 
@@ -103,8 +105,8 @@ countAdvisorySearchResultsQuery =
   [sql|
 WITH results AS (
   SELECT s0.hsec_id
-       , p3.namespace
-       , p3.name
+       , a1.namespace
+       , a1.affected_component
        , s0.summary
        , CASE
            WHEN a2.fixed_version IS NULL
@@ -113,11 +115,11 @@ WITH results AS (
          END as fixed
        , s0.published
        , a1.cvss
+       , a1.package_id
        , word_similarity(s0.summary, ?) as rating
   FROM security_advisories AS s0
        INNER JOIN affected_packages AS a1 ON s0.advisory_id = a1.advisory_id
        INNER JOIN affected_version_ranges AS a2 ON a1.affected_package_id = a2.affected_package_id
-       INNER JOIN packages AS p3 ON a1.package_id = p3.package_id
   WHERE ? <% s0.summary
   ORDER BY rating desc, s0.summary asc
 )

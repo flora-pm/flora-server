@@ -38,6 +38,9 @@ advisoryListRow specifyPackage preview = do
       div_ [class_ "package-advisory-list-item__package"] $ do
         let qualifiedName = toHtml $ display preview.namespace <> "/" <> display preview.packageName
         a_ [class_ "", href_ $ Links.renderLink (Links.packageLink preview.namespace preview.packageName)] qualifiedName
+        case preview.packageId of
+          Just _ -> a_ [class_ "", href_ $ Links.packageResource preview.namespace preview.packageName] qualifiedName
+          Nothing -> qualifiedName
     div_ [class_ "package-advisory-list-item__summary"] (toHtml preview.summary)
     div_ [class_ "package-advisory-list-item__published"]
       $ toHtml
