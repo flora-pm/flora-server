@@ -106,6 +106,7 @@ library
     Distribution.Orphans.ConfVar
     Distribution.Orphans.PackageFlag
     Distribution.Orphans.Version
+    Distribution.VersionMultirange
     Flora.Database
     Flora.DB.Exception
     Flora.Debug.ThreadDump
@@ -759,3 +760,4 @@ test-suite flora-test
     Flora.TemplateSpec
     Flora.TestUtils
     Flora.UserSpec
+    Flora.VersionMultirangeSpec

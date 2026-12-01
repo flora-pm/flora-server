@@ -1,0 +1,7 @@
+synopsis: Store tested-with compiler versions as a version_multirange
+prs: #1399
+description: {
+
+We now store versions as a custom "multi range" type. This allows us to bypass the limitations of PostgreSQL's comparison on arrays that do not have the same dimensions (4 version components vs. 3).
+
+}

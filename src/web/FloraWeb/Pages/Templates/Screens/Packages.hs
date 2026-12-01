@@ -17,6 +17,7 @@ import Data.Vector.Algorithms.Intro qualified as MVector
 import Distribution.Version
 import Lucid
 
+import Distribution.VersionMultirange (pointVersions)
 import Flora.Model.Category.Types (Category (..))
 import Flora.Model.Package.Types
 import Flora.Model.PackageGroup.Types
@@ -143,10 +144,11 @@ packageBody
                 then displayReleaseDeprecation (getLatestViableRelease namespace packageName packageReleases)
                 else displayInstructions namespace packageName latestRelease
         -- TODO: [non-urgent] Split into its own function
-        unless (Vector.null latestRelease.testedWith) $
+        let testedWith = pointVersions latestRelease.testedWith
+        unless (Vector.null testedWith) $
           section_ [class_ "flow flow--small"] $ do
             h3_ [class_ "title-section"] "Tested Compilers"
-            displayTestedWith latestRelease.testedWith
+            displayTestedWith testedWith
         -- TODO: [non-urgent] Make a "Build Targets" section
         case flags of
           ReleaseFlags f -> unless (Vector.null f) $
