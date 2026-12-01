@@ -1,7 +1,6 @@
 module FloraWeb.Pages.Templates.Screens.Settings where
 
 import Data.Text (Text)
-import Data.Text.Display (display)
 import Lucid
 
 import Flora.Model.User
