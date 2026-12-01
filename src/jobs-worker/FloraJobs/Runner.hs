@@ -297,9 +297,9 @@ fetchReleaseDeprecationList packageName releases = localDomain "fetch-release-de
               releasesAndVersions
       let deprecatedVersions =
             fmap (\(releaseId, _) -> (True, releaseId)) deprecatedVersions'
-      unless (Vector.null deprecatedVersions) $
-        withReadWritePool pool $
-          Update.setReleasesDeprecationMarker deprecatedVersions
+      unless (Vector.null deprecatedVersions)
+        $ withReadWritePool pool
+        $ Update.setReleasesDeprecationMarker deprecatedVersions
     Left e -> handleClientError e
   where
     handleClientError :: ClientError -> JobsRunner ()

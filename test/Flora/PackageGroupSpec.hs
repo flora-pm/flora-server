@@ -51,12 +51,12 @@ testAddPackageToPackageGroup = do
   withReadWritePool pool refreshLatestVersions
   packageGroup <-
     instantiatePackageGroup randomPackageGroupTemplate
-  void $
-    instantiatePackageGroupPackage $
-      randomPackageGroupPackageTemplate
-        & #packageGroupId
+  void
+    $ instantiatePackageGroupPackage
+    $ randomPackageGroupPackageTemplate
+      & #packageGroupId
         .~ pure packageGroup.packageGroupId
-        & #packageId
+      & #packageId
         .~ pure package.packageId
 
   results <-
@@ -71,12 +71,12 @@ testRemovePackageFromPackageGroup = do
   package <- instantiatePackage randomPackageTemplate
   packageGroup <-
     instantiatePackageGroup randomPackageGroupTemplate
-  void $
-    instantiatePackageGroupPackage $
-      randomPackageGroupPackageTemplate
-        & #packageGroupId
+  void
+    $ instantiatePackageGroupPackage
+    $ randomPackageGroupPackageTemplate
+      & #packageGroupId
         .~ pure packageGroup.packageGroupId
-        & #packageId
+      & #packageId
         .~ pure package.packageId
 
   withReadWritePool pool $ Update.removePackageFromPackageGroup package.packageId packageGroup.packageGroupId
@@ -93,12 +93,12 @@ testGetPackagesByPackageGroupId = do
   withReadWritePool pool refreshLatestVersions
   packageGroup <-
     instantiatePackageGroup randomPackageGroupTemplate
-  void $
-    instantiatePackageGroupPackage $
-      randomPackageGroupPackageTemplate
-        & #packageGroupId
+  void
+    $ instantiatePackageGroupPackage
+    $ randomPackageGroupPackageTemplate
+      & #packageGroupId
         .~ pure packageGroup.packageGroupId
-        & #packageId
+      & #packageId
         .~ pure package.packageId
 
   results <-

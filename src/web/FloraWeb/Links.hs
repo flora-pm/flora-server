@@ -44,66 +44,66 @@ namespaceLink namespace pageNumber =
   links
     // (.packages)
     // (.showNamespace)
-    /: namespace
-    /: Just pageNumber
+      /: namespace
+      /: Just pageNumber
 
 packageLink :: Namespace -> PackageName -> Link
 packageLink namespace packageName =
   links
     // (.packages)
     // (.showPackage)
-    /: namespace
-    /: packageName
+      /: namespace
+      /: packageName
 
 packageVersionLink :: Namespace -> PackageName -> Version -> Link
 packageVersionLink namespace packageName version =
   links
     // (.packages)
     // (.showVersion)
-    /: namespace
-    /: packageName
-    /: version
+      /: namespace
+      /: packageName
+      /: version
 
 packageVersionChangelog :: Namespace -> PackageName -> Version -> Link
 packageVersionChangelog namespace packageName version =
   links
     // (.packages)
     // (.showVersionChangelog)
-    /: namespace
-    /: packageName
-    /: version
+      /: namespace
+      /: packageName
+      /: version
 
 packageChangelog :: Namespace -> PackageName -> Link
 packageChangelog namespace packageName =
   links
     // (.packages)
     // (.showChangelog)
-    /: namespace
-    /: packageName
+      /: namespace
+      /: packageName
 
 packageIndexLink :: Positive Word -> Link
 packageIndexLink pageNumber =
   links
     // (.packages)
     // (.index)
-    /: Just pageNumber
+      /: Just pageNumber
 
 packageSearchLink :: Text -> Positive Word -> Link
 packageSearchLink search pageNumber =
   links
     // (.search)
     // (.displaySearch)
-    /: Just search
-    /: Just pageNumber
+      /: Just search
+      /: Just pageNumber
 
 packageDependencies :: Namespace -> PackageName -> Version -> Link
 packageDependencies namespace packageName version =
   links
     // (.packages)
     // (.showVersionDependencies)
-    /: namespace
-    /: packageName
-    /: version
+      /: namespace
+      /: packageName
+      /: version
 
 packageDependents
   :: Namespace
@@ -115,18 +115,18 @@ packageDependents namespace packageName pageNumber search =
   links
     // (.packages)
     // (.showDependents)
-    /: namespace
-    /: packageName
-    /: Just pageNumber
-    /: search
+      /: namespace
+      /: packageName
+      /: Just pageNumber
+      /: search
 
 packageVersions :: Namespace -> PackageName -> Link
 packageVersions namespace packageName =
   links
     // (.packages)
     // (.listVersions)
-    /: namespace
-    /: packageName
+      /: namespace
+      /: packageName
 
 packageWithExecutable
   :: Positive Word
@@ -136,8 +136,8 @@ packageWithExecutable pageNumber search =
   links
     // (.search)
     // (.displaySearch)
-    /: Just search
-    /: Just pageNumber
+      /: Just search
+      /: Just pageNumber
 
 searchInAdvisories
   :: Positive Word
@@ -147,16 +147,16 @@ searchInAdvisories pageNumber search =
   links
     // (.search)
     // (.displaySearch)
-    /: Just search
-    /: Just pageNumber
+      /: Just search
+      /: Just pageNumber
 
 packageSecurity :: Namespace -> PackageName -> Link
 packageSecurity namespace packageName =
   links
     // (.packages)
     // (.showPackageSecurity)
-    /: namespace
-    /: packageName
+      /: namespace
+      /: packageName
 
 namespacePage :: Namespace -> Positive Word -> Text
 namespacePage namespace pageNumber =

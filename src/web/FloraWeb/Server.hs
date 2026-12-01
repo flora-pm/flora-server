@@ -283,9 +283,9 @@ errorFormatters floraEnv =
 notFoundPage :: RequireCallStack => FloraEnv -> NotFoundErrorFormatter
 notFoundPage floraEnv _req =
   let result =
-        runPureEff $
-          runErrorNoCallStack $
-            renderError (defaultsToEnv floraEnv defaultTemplateEnv) notFound404
+        runPureEff
+          $ runErrorNoCallStack
+          $ renderError (defaultsToEnv floraEnv defaultTemplateEnv) notFound404
    in case result of
         Left err -> err
         Right _ -> err404
@@ -295,11 +295,11 @@ openApiHandler =
   addHeader "*" $
     toOpenApi (Proxy @API.Routes)
       & #info
-      % #title
-      .~ "Flora API"
+        % #title
+        .~ "Flora API"
       & #info
-      % #version
-      .~ "v0"
+        % #version
+        .~ "v0"
       & #info
-      % #description
-      ?~ "Flora API Documentation"
+        % #description
+        ?~ "Flora API Documentation"

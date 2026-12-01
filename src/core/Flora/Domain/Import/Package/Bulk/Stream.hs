@@ -78,9 +78,9 @@ importFromStream pool packageIndex indexPackages stream = do
   increasePackageImportCounterBy (total - failures) packageIndex.repository
   let minimumSampleSize = 20
       failureRateExceedsOnePercent = failures * 100 > total
-  when (total >= minimumSampleSize && failureRateExceedsOnePercent) $
-    Error.throwError $
-      TooManyImportFailures failures total
+  when (total >= minimumSampleSize && failureRateExceedsOnePercent)
+    $ Error.throwError
+    $ TooManyImportFailures failures total
   where
     tally :: SFold.Fold (Eff es) Bool Tally
     tally =

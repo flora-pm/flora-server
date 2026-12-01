@@ -114,15 +114,15 @@ withoutPassJobs action = action `finally` deletePassJobs
 deleteMarkedJobs :: RequireCallStack => TestEff ()
 deleteMarkedJobs = do
   FloraEnv{pool} <- ask
-  withReadWritePool pool $
-    void $
-      execute "delete from package_jobs where payload::text like ?" (Only marker)
+  withReadWritePool pool
+    $ void
+    $ execute "delete from package_jobs where payload::text like ?" (Only marker)
   where
     marker = "%" <> jobMarker <> "%"
 
 deletePassJobs :: RequireCallStack => TestEff ()
 deletePassJobs = do
   FloraEnv{pool} <- ask
-  withReadWritePool pool $
-    void $
-      execute_ "delete from package_jobs where payload->>'tag' = 'ScheduleMetadata'"
+  withReadWritePool pool
+    $ void
+    $ execute_ "delete from package_jobs where payload->>'tag' = 'ScheduleMetadata'"

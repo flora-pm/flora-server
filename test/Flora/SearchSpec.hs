@@ -70,35 +70,35 @@ testSearchExecutable = do
     instantiatePackage $
       randomPackageTemplate
         & #status
-        .~ pure FullyImportedPackage
+          .~ pure FullyImportedPackage
   release1 <-
     instantiateRelease $
       randomReleaseTemplate
         & #packageId
-        .~ pure package1.packageId
+          .~ pure package1.packageId
   instantiatePackageComponent $
     randomPackageComponentTemplate
       & #releaseId
-      .~ pure release1.releaseId
+        .~ pure release1.releaseId
       & #canonicalForm
-      .~ pure (CanonicalComponent "turbulence" Executable)
+        .~ pure (CanonicalComponent "turbulence" Executable)
 
   package2 <-
     instantiatePackage $
       randomPackageTemplate
         & #status
-        .~ pure FullyImportedPackage
+          .~ pure FullyImportedPackage
   release2 <-
     instantiateRelease $
       randomReleaseTemplate
         & #packageId
-        .~ pure package2.packageId
+          .~ pure package2.packageId
   instantiatePackageComponent $
     randomPackageComponentTemplate
       & #releaseId
-      .~ pure release2.releaseId
+        .~ pure release2.releaseId
       & #canonicalForm
-      .~ pure (CanonicalComponent "turbulence42" Executable)
+        .~ pure (CanonicalComponent "turbulence42" Executable)
 
   (count, results) <- searchExecutable (0, 30) "turbulence"
   assertEqual_ 2 count

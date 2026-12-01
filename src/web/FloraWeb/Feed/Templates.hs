@@ -82,9 +82,9 @@ showFeedsBuilderPage = do
 
 banner :: FloraHTML
 banner = do
-  div_ [class_ "relative"] $
-    h1_ [class_ "main-title"] $
-      span_ [class_ "main-title"] "Search packages to follow"
+  div_ [class_ "relative"]
+    $ h1_ [class_ "main-title"]
+    $ span_ [class_ "main-title"] "Search packages to follow"
 
 packageSelector :: FloraHTML
 packageSelector =

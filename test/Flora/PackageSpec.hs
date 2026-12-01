@@ -88,9 +88,9 @@ testCabalDeps = do
         , PackageName "void"
         ]
     )
-    ( Set.fromList $
-        fmap (.name) . Vector.toList . fromJust $
-          Map.lookup (CanonicalComponent "Cabal" Library) dependencies
+    ( Set.fromList
+        $ fmap (.name) . Vector.toList . fromJust
+        $ Map.lookup (CanonicalComponent "Cabal" Library) dependencies
     )
 
 testInsertContainers :: RequireCallStack => TestEff ()
@@ -177,12 +177,12 @@ testPackagesDeprecation = do
   FloraEnv{pool} <- Reader.ask
   let alternative1 = PackageAlternatives $ Vector.singleton $ PackageAlternative (Namespace "local-hackage") (PackageName "integer-simple")
   let alternative2 = PackageAlternatives $ Vector.singleton $ PackageAlternative (Namespace "local-hackage") (PackageName "monad-control")
-  withReadWritePool pool $
-    Update.deprecatePackages $
-      Vector.fromList
-        [ DeprecatedPackage (PackageName "integer-gmp") alternative1
-        , DeprecatedPackage (PackageName "mtl") alternative2
-        ]
+  withReadWritePool pool
+    $ Update.deprecatePackages
+    $ Vector.fromList
+      [ DeprecatedPackage (PackageName "integer-gmp") alternative1
+      , DeprecatedPackage (PackageName "mtl") alternative2
+      ]
   integerGmp <- assertJust_ =<< withReadOnlyPool pool (Query.getPackageByNamespaceAndName (Namespace "local-hackage") (PackageName "integer-gmp"))
   assertEqual_ (Just alternative1) integerGmp.deprecationInfo
 
@@ -190,9 +190,9 @@ testGetNonDeprecatedPackages :: RequireCallStack => TestEff ()
 testGetNonDeprecatedPackages = do
   FloraEnv{pool} <- Reader.ask
   let alternative = PackageAlternatives $ Vector.singleton $ PackageAlternative (Namespace "local-hackage") (PackageName "integer-simple")
-  withReadWritePool pool $
-    Update.deprecatePackages $
-      Vector.fromList [DeprecatedPackage (PackageName "ansi-wl-pprint") alternative]
+  withReadWritePool pool
+    $ Update.deprecatePackages
+    $ Vector.fromList [DeprecatedPackage (PackageName "ansi-wl-pprint") alternative]
   nonDeprecatedPackages <- fmap (.name) <$> withReadOnlyPool pool Query.getNonDeprecatedPackages
   assertBool $ Vector.notElem (PackageName "ansi-wl-pprint") nonDeprecatedPackages
 

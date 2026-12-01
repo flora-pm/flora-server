@@ -14,7 +14,7 @@ jobs:
 
     - uses: haskell-actions/run-fourmolu@1b9df64b784203126500372730b9725c97e4040b # v13
       with:
-        version: "0.20.0.0"
+        version: "0.21.0.0"
         pattern: |
           src/**/*.hs
           test/**/*.hs

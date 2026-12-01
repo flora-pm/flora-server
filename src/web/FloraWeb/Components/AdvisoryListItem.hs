@@ -31,17 +31,17 @@ advisoryListRow specifyPackage preview = do
   div_ [class_ "package-advisory-list-item"] $ do
     div_ [class_ "package-advisory-list-item__hsec-id"] $ do
       a_ [href_ href] (toHtml $ display preview.hsecId)
-      span_ [class_ "package-advisory-list-item__inline-published"] $
-        toHtml $
-          Time.formatTime Time.defaultTimeLocale "%_d %b %Y" preview.published
+      span_ [class_ "package-advisory-list-item__inline-published"]
+        $ toHtml
+        $ Time.formatTime Time.defaultTimeLocale "%_d %b %Y" preview.published
     when specifyPackage $
       div_ [class_ "package-advisory-list-item__package"] $ do
         let qualifiedName = toHtml $ display preview.namespace <> "/" <> display preview.packageName
         a_ [class_ "", href_ $ Links.packageResource preview.namespace preview.packageName] qualifiedName
     div_ [class_ "package-advisory-list-item__summary"] (toHtml preview.summary)
-    div_ [class_ "package-advisory-list-item__published"] $
-      toHtml $
-        Time.formatTime Time.defaultTimeLocale "%_d %b %Y" preview.published
+    div_ [class_ "package-advisory-list-item__published"]
+      $ toHtml
+      $ Time.formatTime Time.defaultTimeLocale "%_d %b %Y" preview.published
     div_ [class_ "package-advisory-list-item__attributes"] $ do
       severity
       when preview.fixed fixAvailable
