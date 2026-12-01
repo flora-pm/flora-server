@@ -35,6 +35,7 @@ import Flora.SearchSpec qualified as SearchSpec
 import Flora.TemplateSpec qualified as TemplateSpec
 import Flora.TestUtils
 import Flora.UserSpec qualified as UserSpec
+import Flora.VersionMultirangeSpec qualified as VersionMultirangeSpec
 
 main :: IO ()
 main = provideCallStack $ do
@@ -83,6 +84,7 @@ specs fixtures =
   , SearchSpec.spec
   , TemplateSpec.spec
   , UserSpec.spec fixtures
+  , VersionMultirangeSpec.spec
   ]
 
 cleanUp :: (IOE :> es, WriteDB :> es) => Eff es ()

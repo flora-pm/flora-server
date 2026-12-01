@@ -142,6 +142,7 @@ import Test.Tasty (TestTree)
 import Test.Tasty qualified as Test
 import Test.Tasty.HUnit qualified as Test
 
+import Distribution.VersionMultirange (VersionMultirange, fromVersions)
 import Flora.Database
 import Flora.Domain.Import.Package.Bulk.Archive (importFromArchive)
 import Flora.Domain.Import.Types (ImportError)
@@ -521,7 +522,7 @@ data ReleaseTemplate m = ReleaseTemplate
   , synopsis :: m Text
   , description :: m Text
   , flags :: m ReleaseFlags
-  , testedWith :: m (Vector Version)
+  , testedWith :: m VersionMultirange
   , deprecated :: m (Maybe Bool)
   , repository :: m (Maybe Text)
   , revisedAt :: m (Maybe UTCTime)
@@ -557,7 +558,7 @@ randomReleaseTemplate =
     , synopsis = pure ""
     , description = pure ""
     , flags = pure $ ReleaseFlags Vector.empty
-    , testedWith = pure Vector.empty
+    , testedWith = pure (fromVersions [])
     , deprecated = pure Nothing
     , repository = pure Nothing
     , revisedAt = pure Nothing

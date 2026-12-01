@@ -43,6 +43,7 @@ import Distribution.Orphans ()
 import Distribution.Orphans.BuildType ()
 import Distribution.Orphans.CompilerFlavor ()
 import Distribution.Orphans.PackageFlag ()
+import Distribution.VersionMultirange (VersionMultirange)
 import Flora.Model.BlobStore.Types
 import Flora.Model.Package.Types
 import Flora.Model.PackageUploader.Types
@@ -78,7 +79,7 @@ data Release = Release
   , synopsis :: Text
   , description :: Text
   , flags :: ReleaseFlags
-  , testedWith :: Vector Version
+  , testedWith :: VersionMultirange
   , deprecated :: Maybe Bool
   , repository :: Maybe Text
   , revisedAt :: Maybe UTCTime

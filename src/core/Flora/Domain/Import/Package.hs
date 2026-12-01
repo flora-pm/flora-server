@@ -67,6 +67,7 @@ import Log
 import Optics.Core
 import RequireCallStack
 
+import Distribution.VersionMultirange (fromVersions)
 import Flora.Database
 import Flora.Domain.Category.Normalise
 import Flora.Domain.Import.Package.Types
@@ -316,7 +317,7 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , synopsis = display packageDesc.synopsis
               , description = display packageDesc.description
               , flags = ReleaseFlags flags
-              , testedWith = getVersions . extractTestedWith . Vector.fromList $ packageDesc.testedWith
+              , testedWith = fromVersions . getVersions . extractTestedWith . Vector.fromList $ packageDesc.testedWith
               , deprecated = Nothing
               , revisedAt = Nothing
               , buildType = packageBuildType
