@@ -70,12 +70,12 @@ instance FromField SystemLibraryKind where
   fromField f Nothing = returnError UnexpectedNull f ""
   fromField _ (Just bs) | Just kind <- parseSystemLibraryKind bs = pure kind
   fromField f (Just bs) =
-    returnError ConversionFailed f $
-      Text.unpack $
-        "Conversion error: Expected system library kind to be one of "
-          <> display @[SystemLibraryKind] [minBound .. maxBound]
-          <> ", but instead got "
-          <> decodeUtf8 bs
+    returnError ConversionFailed f
+      $ Text.unpack
+      $ "Conversion error: Expected system library kind to be one of "
+        <> display @[SystemLibraryKind] [minBound .. maxBound]
+        <> ", but instead got "
+        <> decodeUtf8 bs
 
 parseSystemLibraryKind :: ByteString -> Maybe SystemLibraryKind
 parseSystemLibraryKind "pkgconfig" = Just PkgConfig

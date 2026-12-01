@@ -47,23 +47,23 @@ getPackageTarball :: VersionedPackage -> ClientM ByteString
 getPackageTarball versionedPackage =
   hackageClient
     // (.withPackage)
-    /: versionedPackage
+      /: versionedPackage
     // (.getTarball)
-    /: VersionedTarball versionedPackage
+      /: VersionedTarball versionedPackage
 
 getPackageReadme :: VersionedPackage -> ClientM ImportedDocument
 getPackageReadme versionedPackage =
   fmap classifyTextResponse $
     hackageClient
       // (.withPackage)
-      /: versionedPackage
+        /: versionedPackage
       // (.getReadme)
 
 getPackageUploadTime :: VersionedPackage -> ClientM UTCTime
 getPackageUploadTime packageName =
   hackageClient
     // (.withPackage)
-    /: packageName
+      /: packageName
     // (.getUploadTime)
 
 getPackageChangelog :: VersionedPackage -> ClientM ImportedDocument
@@ -71,7 +71,7 @@ getPackageChangelog versionedPackage =
   fmap classifyTextResponse $
     hackageClient
       // (.withPackage)
-      /: versionedPackage
+        /: versionedPackage
       // (.getChangelog)
 
 classifyTextResponse :: HackageTextResponse -> ImportedDocument
@@ -91,14 +91,14 @@ getDeprecatedReleasesList :: PackageName -> ClientM HackagePreferredVersions
 getDeprecatedReleasesList packageName =
   hackageClient
     // (.withPackageNameOnly)
-    /: packageName
+      /: packageName
     // (.getDeprecatedReleases)
 
 getPackageInfo :: VersionedPackage -> ClientM HackagePackageInfo
 getPackageInfo versionedPackage = do
   hackageClient
     // (.withPackage)
-    /: versionedPackage
+      /: versionedPackage
     // (.getPackageInfo)
 
 getPackageWithRevision :: VersionedPackage -> Word -> ClientM HackagePackageInfo
@@ -106,14 +106,14 @@ getPackageWithRevision versionedPackage revision =
   do
     hackageClient
     // (.withPackage)
-    /: versionedPackage
+      /: versionedPackage
     // (.getPackageWithRevision)
-    /: revision
+      /: revision
 
 getPackageMaintainers
   :: PackageName -> ClientM HackagePackageMaintainers
 getPackageMaintainers packageName =
   hackageClient
     // (.withPackageNameOnly)
-    /: packageName
+      /: packageName
     // (.getMaintainers)

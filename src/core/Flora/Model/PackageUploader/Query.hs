@@ -37,14 +37,14 @@ getPackageUploaderById packageUploaderId = do
       case mPackageIndex of
         Nothing -> pure Nothing
         Just packageIndex ->
-          pure $
-            Just $
-              PackageUploader
-                { packageUploaderId = dao.packageUploaderId
-                , username = dao.username
-                , packageIndex = packageIndex
-                , userId = dao.userId
-                }
+          pure
+            $ Just
+            $ PackageUploader
+              { packageUploaderId = dao.packageUploaderId
+              , username = dao.username
+              , packageIndex = packageIndex
+              , userId = dao.userId
+              }
 
 getPackageUploaderByUsernameAndIndex
   :: (IOE :> es, ReadDB :> es)
@@ -60,14 +60,14 @@ getPackageUploaderByUsernameAndIndex username packageIndexId = do
       case mPackageIndex of
         Nothing -> pure Nothing
         Just packageIndex ->
-          pure $
-            Just $
-              PackageUploader
-                { packageUploaderId = dao.packageUploaderId
-                , username = dao.username
-                , packageIndex = packageIndex
-                , userId = dao.userId
-                }
+          pure
+            $ Just
+            $ PackageUploader
+              { packageUploaderId = dao.packageUploaderId
+              , username = dao.username
+              , packageIndex = packageIndex
+              , userId = dao.userId
+              }
   where
     q = selectByUsernameAndIndex
 

@@ -375,9 +375,9 @@ determinePackageUploaderId
   -> Text
   -> Eff es PackageUploaderId
 determinePackageUploaderId pool uploaderIds packageIndexId username =
-  MemCache.fetch_ uploaderIds username $
-    withReadWritePool pool $
-      Update.getOrInsertPackageUploader username packageIndexId
+  MemCache.fetch_ uploaderIds username
+    $ withReadWritePool pool
+    $ Update.getOrInsertPackageUploader username packageIndexId
 
 extractCondTreeComponent
   :: L.HasBuildInfo component

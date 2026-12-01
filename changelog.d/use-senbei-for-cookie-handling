@@ -1,0 +1,5 @@
+synopsis: Use senbei for cookie handling
+prs: #1400
+description: {
+  Replace `cookie` with `senbei` to read and write the session and theme cookies.
+}

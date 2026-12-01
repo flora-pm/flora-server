@@ -21,18 +21,14 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Database.PostgreSQL.Simple qualified as PG
 import Effectful
-import Effectful.Dispatch.Static
 import Effectful.Error.Static (Error, runErrorNoCallStack, throwError)
 import Effectful.Log qualified as Log
 import Log
 import Network.HTTP.Types (hCookie)
 import Network.Wai
 import RequireCallStack
-import Servant qualified
-import Servant.API (Header, Headers)
 import Servant.Server
 import Servant.Server.Experimental.Auth (AuthHandler, mkAuthHandler)
-import Web.Cookie
 
 import Flora.Database
 import Flora.Environment.Env
@@ -44,8 +40,8 @@ import FloraWeb.Common.Auth.Types
 import FloraWeb.Session
 import FloraWeb.Types
 
-type OptionalAuthContext = AuthHandler Request (Headers '[Header "Set-Cookie" SetCookie] (Session (Maybe User)))
-type StrictAuthContext = AuthHandler Request (Headers '[Header "Set-Cookie" SetCookie] (Session User))
+type OptionalAuthContext = AuthHandler Request (Session (Maybe User))
+type StrictAuthContext = AuthHandler Request (Session User)
 type AdminAuthContext = AuthHandler Request AdminSession
 
 optionalAuthHandler :: RequireCallStack => Logger -> FloraEnv -> OptionalAuthContext
@@ -79,10 +75,10 @@ requireUserHandler
   :: (Error ServerError :> es, IOE :> es)
   => FloraEnv
   -> Request
-  -> FloraM es (Headers '[Header "Set-Cookie" SetCookie] (Session User))
+  -> FloraM es (Session User)
 requireUserHandler floraEnv req = do
-  let cookies = getCookies req
-  mbPersistentSessionId <- handlerToEff $ getSessionId cookies
+  let cookies = getCookieHeader req
+  mbPersistentSessionId <- getSessionId cookies
   mUserInfo <- getInTheFuckingSessionShinji floraEnv.pool mbPersistentSessionId
   requestID <- liftIO $ getRequestID req
   (user, sessionId) <- do
@@ -90,18 +86,17 @@ requireUserHandler floraEnv req = do
       Nothing -> throwError $ err401{errBody = "Log-in first"}
       Just (user, userSession) -> pure (user, userSession.persistentSessionId)
   webEnvStore <- liftIO $ newWebEnvStore (WebEnv floraEnv)
-  let sessionCookie = craftSessionCookie sessionId False
-  pure $ addCookie sessionCookie $ Session sessionId user webEnvStore requestID
+  pure $ Session sessionId user webEnvStore requestID
 
 handler
   :: (Error ServerError :> es, IOE :> es)
   => FloraEnv
   -> Request
-  -> FloraM es (Headers '[Header "Set-Cookie" SetCookie] (Session (Maybe User)))
+  -> FloraM es (Session (Maybe User))
 handler floraEnv req = do
-  let cookies = getCookies req
-  let theme = getTheme cookies
-  mbPersistentSessionId <- handlerToEff $ getSessionId cookies
+  let cookies = getCookieHeader req
+  theme <- getTheme cookies
+  mbPersistentSessionId <- getSessionId cookies
   mUserInfo <- getInTheFuckingSessionShinji floraEnv.pool mbPersistentSessionId
   requestID <- liftIO $ getRequestID req
   (user, sessionId) <- do
@@ -111,17 +106,16 @@ handler floraEnv req = do
         pure (Nothing, nSessionId)
       Just (user, userSession) -> pure (Just user, userSession.persistentSessionId)
   webEnvStore <- liftIO $ newWebEnvStore (WebEnv $ floraEnv{theme = theme})
-  let sessionCookie = craftSessionCookie sessionId False
-  pure $ addCookie sessionCookie $ Session sessionId user webEnvStore requestID
+  pure $ Session sessionId user webEnvStore requestID
 
 requireAdminHandler
   :: (Error ServerError :> es, IOE :> es)
   => FloraEnv
   -> Request
-  -> FloraM es (Headers '[Header "Set-Cookie" SetCookie] (Session User))
+  -> FloraM es (Session User)
 requireAdminHandler floraEnv req = do
-  let cookies = getCookies req
-  mbPersistentSessionId <- handlerToEff $ getSessionId cookies
+  let cookies = getCookieHeader req
+  mbPersistentSessionId <- getSessionId cookies
   mUserInfo <- getInTheFuckingSessionShinji floraEnv.pool mbPersistentSessionId
   requestID <- liftIO $ getRequestID req
   (user, sessionId) <- do
@@ -132,14 +126,11 @@ requireAdminHandler floraEnv req = do
           then pure (user, userSession.persistentSessionId)
           else throwError $ err404{errBody = "Not Found"}
   webEnvStore <- liftIO $ newWebEnvStore (WebEnv floraEnv)
-  let sessionCookie = craftSessionCookie sessionId False
-  pure $ addCookie sessionCookie $ Session sessionId user webEnvStore requestID
+  pure $ Session sessionId user webEnvStore requestID
 
-getCookies :: Request -> Cookies
-getCookies req =
-  maybe [] parseCookies (List.lookup hCookie headers)
-  where
-    headers = requestHeaders req
+getCookieHeader :: Request -> Text
+getCookieHeader req =
+  maybe "" Text.decodeUtf8Lenient (List.lookup hCookie (requestHeaders req))
 
 getRequestID :: Request -> IO Text
 getRequestID req = do
@@ -148,20 +139,15 @@ getRequestID req = do
     Nothing -> fmap UUID.toText UUID.nextRandom
     Just requestID -> pure $ Text.decodeUtf8 requestID
 
-getTheme :: Cookies -> Maybe Text
-getTheme cookies =
-  case List.lookup "theme" cookies of
-    Nothing -> Nothing
-    Just theme -> pure $ Text.decodeUtf8 theme
+getTheme :: Error ServerError :> es => Text -> FloraM es (Maybe Text)
+getTheme cookies = do
+  name <- orServerError themeCookieName
+  pure $ lookupTheme name cookies
 
-getSessionId :: Cookies -> Handler (Maybe PersistentSessionId)
-getSessionId cookies =
-  case List.lookup "flora_server_session" cookies of
-    Nothing -> pure Nothing
-    Just i ->
-      case PersistentSessionId <$> UUID.fromASCIIBytes i of
-        Nothing -> pure Nothing
-        Just sessionId -> pure (Just sessionId)
+getSessionId :: Error ServerError :> es => Text -> FloraM es (Maybe PersistentSessionId)
+getSessionId cookies = do
+  name <- orServerError sessionCookieName
+  pure $ lookupSessionId name cookies
 
 -- | Resolve the session and its user in a single read-only transaction, so an
 -- authenticated request draws one pooled connection instead of two.
@@ -183,15 +169,6 @@ getInTheFuckingSessionShinji pool (Just persistentSessionId) = do
     Nothing -> pure Nothing
     Just (_, Nothing) -> throwError (err403{errBody = "Invalid Cookie"})
     Just (userSession, Just user) -> pure (Just (user, userSession))
-
-handlerToEff
-  :: forall (es :: [Effect]) (a :: Type)
-   . Error ServerError :> es
-  => Handler a
-  -> FloraM es a
-handlerToEff handler' = do
-  v <- unsafeEff_ $ Servant.runHandler handler'
-  either throwError pure v
 
 effToHandler
   :: forall (a :: Type)

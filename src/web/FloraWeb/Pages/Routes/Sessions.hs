@@ -7,10 +7,9 @@ import Servant.API
 import Servant.API.ContentTypes.Lucid
 import Servant.API.Generic
 import Servant.API.MultiVerb
-import Web.Cookie
 import Web.FormUrlEncoded
 
-import Flora.Model.PersistentSession
+import FloraWeb.Common.Auth.Types (SessionCookie)
 
 type Routes = NamedRoutes Routes'
 
@@ -56,14 +55,14 @@ type CreateSessionResponses =
      Respond 401 "Authentication failed" (Html ())
    , -- Success, redirected to home page
      WithHeaders
-       '[Header "Location" Text, Header "Set-Cookie" SetCookie]
-       (Text, SetCookie)
+       '[Header "Location" Text, Header "Set-Cookie" SessionCookie]
+       (Text, SessionCookie)
        (RespondEmpty 301 "Authentication succeeded")
    ]
 
 data CreateSessionResult
   = AuthenticationFailure (Html ())
-  | AuthenticationSuccess (Text, SetCookie)
+  | AuthenticationSuccess (Text, SessionCookie)
   deriving stock (Generic)
   deriving
     (AsUnion CreateSessionResponses)
@@ -73,11 +72,13 @@ instance GSOP.Generic CreateSessionResult
 
 type DeleteSession =
   "delete"
-    :> Capture "session_id" PersistentSessionId
+    :> Header "Sec-Fetch-Site" Text
+    :> Header "Origin" Text
+    :> Header "Host" Text
     :> Verb 'POST 301 '[HTML] DeleteSessionResponse
 
 type DeleteSessionResponse =
-  Headers '[Header "Location" Text, Header "Set-Cookie" SetCookie] NoContent
+  Headers '[Header "Location" Text, Header "Set-Cookie" SessionCookie] NoContent
 
 data Routes' mode = Routes'
   { new :: mode :- NewSession

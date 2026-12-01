@@ -16,9 +16,9 @@ jobs: $ncpus
 package *
   ghc-options: +RTS -I0 -RTS -finfo-table-map -fdistinct-constructor-tables -fwrite-ide-info
 
-index-state: 2026-10-30T10:16:13Z
+index-state: 2026-12-01T00:00:00Z
 
-allow-newer: hsec-tools:pandoc
+allow-newer: hsec-tools:pandoc, senbei:base
 
 constraints:
   , any.Cabal ==3.16.1.0

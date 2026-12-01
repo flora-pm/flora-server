@@ -60,9 +60,9 @@ main = provideCallStack $ do
       env
       importMetrics
   spec <- traverse (\comp -> runTestEff comp env importMetrics) (specs fixtures)
-  withArgs tastyArgs $
-    defaultMain $
-      testGroup "Flora Tests" spec
+  withArgs tastyArgs
+    $ defaultMain
+    $ testGroup "Flora Tests" spec
   where
     parser = (,) <$> configFileParser "flora_test.kdl" <*> many (strArgument mempty)
 

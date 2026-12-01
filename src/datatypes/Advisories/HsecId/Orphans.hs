@@ -19,10 +19,10 @@ instance FromField HsecId where
   fromField f Nothing = returnError UnexpectedNull f ""
   fromField _ (Just bs) | Just hsecId <- parseHsecId (Text.unpack $ Text.decodeUtf8 bs) = pure hsecId
   fromField f (Just bs) =
-    returnError ConversionFailed f $
-      Text.unpack $
-        "Conversion error: Expected parseable HsecId but instead got "
-          <> Text.decodeUtf8 bs
+    returnError ConversionFailed f
+      $ Text.unpack
+      $ "Conversion error: Expected parseable HsecId but instead got "
+        <> Text.decodeUtf8 bs
 
 instance NFData HsecId where
   rnf a = seq a ()

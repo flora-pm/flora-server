@@ -208,15 +208,15 @@ unliftedWithResource accessMode loggerEnv pool action = withRunInIO $ \io ->
     let logAcquisition = case resource.acquisition of
           Pool.Delayed -> Log.logInfo
           Pool.Immediate -> Log.logTrace
-    runEff $
-      Log.runLogT loggerEnv.leComponent loggerEnv.leLogger loggerEnv.leMaxLogLevel $
-        logAcquisition "Database connection acquired" $
-          object
-            [ "stripe" .= resource.stripeNumber
-            , "label" .= resource.poolLabel
-            , "available" .= resource.availableResources
-            , "time" .= resource.acquisitionTime
-            , "acquisition" .= show resource.acquisition
-            , "access_mode" .= display accessMode
-            ]
+    runEff
+      $ Log.runLogT loggerEnv.leComponent loggerEnv.leLogger loggerEnv.leMaxLogLevel
+      $ logAcquisition "Database connection acquired"
+      $ object
+        [ "stripe" .= resource.stripeNumber
+        , "label" .= resource.poolLabel
+        , "available" .= resource.availableResources
+        , "time" .= resource.acquisitionTime
+        , "acquisition" .= show resource.acquisition
+        , "access_mode" .= display accessMode
+        ]
     io $ action resource.resource

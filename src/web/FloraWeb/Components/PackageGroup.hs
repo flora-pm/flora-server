@@ -54,11 +54,11 @@ packageGroupHeader packageGroup packages = div_ [class_ "divider"] $ do
       linkToGroups
       "/"
       toHtml packageGroup.groupName
-  p_ [class_ "synopsis"] $
-    span_ [class_ "version"] $
-      toHtml $
-        display (Vector.length packages)
-          <> " packages"
+  p_ [class_ "synopsis"]
+    $ span_ [class_ "version"]
+    $ toHtml
+    $ display (Vector.length packages)
+      <> " packages"
 
 addPackageToGroupForm :: PackageGroupId -> FloraHTML
 addPackageToGroupForm groupId = do

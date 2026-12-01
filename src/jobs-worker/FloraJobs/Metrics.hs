@@ -67,80 +67,80 @@ registerMetrics :: IOE :> es => Eff es JobsMetrics
 registerMetrics = do
   importMetrics <- registerImportMetrics
   buildInformation <-
-    P.register $
-      P.vector ("git_revision", "version") $
-        P.gauge
-          P.Info
-            { metricName = "build_information"
-            , metricHelp = "Build information"
-            }
+    P.register
+      $ P.vector ("git_revision", "version")
+      $ P.gauge
+        P.Info
+          { metricName = "build_information"
+          , metricHelp = "Build information"
+          }
   jobsClaimed <-
-    P.register $
-      P.vector "job_type" $
-        P.counter
-          P.Info
-            { metricName = "flora_jobs_claimed_total"
-            , metricHelp =
-                "Jobs picked up by a worker. Subtracting flora_jobs_total from this \
-                \gives the jobs that vanished without a terminal outcome (lease stolen, \
-                \row gone, nacked, or the runner died mid-job)"
-            }
+    P.register
+      $ P.vector "job_type"
+      $ P.counter
+        P.Info
+          { metricName = "flora_jobs_claimed_total"
+          , metricHelp =
+              "Jobs picked up by a worker. Subtracting flora_jobs_total from this \
+              \gives the jobs that vanished without a terminal outcome (lease stolen, \
+              \row gone, nacked, or the runner died mid-job)"
+          }
   jobsTotal <-
-    P.register $
-      P.vector ("job_type", "outcome") $
-        P.counter
-          P.Info
-            { metricName = "flora_jobs_total"
-            , metricHelp =
-                "Job attempts that reached a terminal outcome, by kind and outcome. \
-                \A job retried three times and then dead-lettered contributes four \
-                \failures, not one"
-            }
+    P.register
+      $ P.vector ("job_type", "outcome")
+      $ P.counter
+        P.Info
+          { metricName = "flora_jobs_total"
+          , metricHelp =
+              "Job attempts that reached a terminal outcome, by kind and outcome. \
+              \A job retried three times and then dead-lettered contributes four \
+              \failures, not one"
+          }
   jobDuration <-
-    P.register $
-      P.vector "job_type" $
-        P.histogram
-          P.Info
-            { metricName = "flora_job_duration_seconds"
-            , metricHelp = "Time a job handler spent running, by kind"
-            }
-          jobDurationBuckets
+    P.register
+      $ P.vector "job_type"
+      $ P.histogram
+        P.Info
+          { metricName = "flora_job_duration_seconds"
+          , metricHelp = "Time a job handler spent running, by kind"
+          }
+        jobDurationBuckets
   jobQueueLatency <-
-    P.register $
-      P.vector "job_type" $
-        P.histogram
-          P.Info
-            { metricName = "flora_job_queue_latency_seconds"
-            , metricHelp = "Time a job waited between being enqueued and being claimed"
-            }
-          queueLatencyBuckets
+    P.register
+      $ P.vector "job_type"
+      $ P.histogram
+        P.Info
+          { metricName = "flora_job_queue_latency_seconds"
+          , metricHelp = "Time a job waited between being enqueued and being claimed"
+          }
+        queueLatencyBuckets
   jobRetries <-
-    P.register $
-      P.vector "job_type" $
-        P.counter
-          P.Info
-            { metricName = "flora_job_retries_total"
-            , metricHelp = "Jobs rescheduled after a retryable failure"
-            }
+    P.register
+      $ P.vector "job_type"
+      $ P.counter
+        P.Info
+          { metricName = "flora_job_retries_total"
+          , metricHelp = "Jobs rescheduled after a retryable failure"
+          }
   jobsDeadLettered <-
-    P.register $
-      P.vector "job_type" $
-        P.counter
-          P.Info
-            { metricName = "flora_jobs_dead_lettered_total"
-            , metricHelp =
-                "Jobs that exhausted their attempts and moved to the DLQ while a worker \
-                \held them. Arbiter's reaper also sweeps exhausted jobs to the DLQ \
-                \without a hook, so flora_job_dlq_size can grow faster than this"
-            }
+    P.register
+      $ P.vector "job_type"
+      $ P.counter
+        P.Info
+          { metricName = "flora_jobs_dead_lettered_total"
+          , metricHelp =
+              "Jobs that exhausted their attempts and moved to the DLQ while a worker \
+              \held them. Arbiter's reaper also sweeps exhausted jobs to the DLQ \
+              \without a hook, so flora_job_dlq_size can grow faster than this"
+          }
   queueDepth <-
-    P.register $
-      P.vector "state" $
-        P.gauge
-          P.Info
-            { metricName = "flora_job_queue_depth"
-            , metricHelp = "Jobs in the queue table, by state"
-            }
+    P.register
+      $ P.vector "state"
+      $ P.gauge
+        P.Info
+          { metricName = "flora_job_queue_depth"
+          , metricHelp = "Jobs in the queue table, by state"
+          }
   queueOldestSeconds <-
     P.register $
       P.gauge

@@ -6,7 +6,6 @@ module FloraWeb.Types
   , RouteEffects
   , ServerEffects
   , WebEnvStore
-  , GetCookies (..)
   , WebEnv (..)
   , newWebEnvStore
   , fetchFloraEnv
@@ -20,7 +19,6 @@ import Arbiter.Simple (SimpleDb)
 import Control.Concurrent.MVar
 import Control.Monad.IO.Class
 import Control.Monad.Time (MonadTime (..))
-import Data.Text.Encoding qualified as TE
 import Effectful
 import Effectful.Concurrent (Concurrent)
 import Effectful.Error.Static (Error)
@@ -30,8 +28,7 @@ import Effectful.Reader.Static (Reader)
 import Effectful.Time (Time)
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics
-import Servant (FromHttpApiData (..), Handler, ServerError)
-import Web.Cookie
+import Servant (Handler, ServerError)
 
 import Flora.Environment.Domain (DomainEnv)
 import Flora.Environment.Env
@@ -77,13 +74,6 @@ modifyWebEnv (WebEnvStore mvar) fun = modifyMVar_ mvar fun
 
 newWebEnvStore :: WebEnv -> IO WebEnvStore
 newWebEnvStore webEnv = liftIO $ WebEnvStore <$> newMVar webEnv
-
--- | FYI: type Cookies = [(ByteString, ByteString)]
-newtype GetCookies = GetCookies Cookies
-
-instance FromHttpApiData GetCookies where
-  parseHeader = pure . GetCookies . parseCookies
-  parseQueryParam = pure . GetCookies . parseCookies . TE.encodeUtf8
 
 instance MonadTime Handler where
   currentTime = liftIO currentTime
