@@ -8,6 +8,7 @@ import Data.Vector qualified as Vector
 import Database.PostgreSQL.Simple (Connection, FromRow, Only (..), Query, ToRow)
 import Database.PostgreSQL.Simple qualified as PG
 import Database.PostgreSQL.Simple.FromField (FromField)
+import Distribution.Compiler (CompilerFlavor (..))
 import Distribution.Types.Version (Version, mkVersion, version0)
 import Distribution.Types.VersionRange
 import Effectful.Reader.Static qualified as Reader
@@ -19,6 +20,7 @@ import RequireCallStack
 
 import Distribution.VersionMultirange
 import Flora.Database (withReadOnlyPool)
+import Flora.Domain.Import.Package (extractTestedWith)
 import Flora.Environment.Env
 import Flora.Model.Package.Types
 import Flora.Model.Release.Query qualified as Query
@@ -35,6 +37,7 @@ spec =
     , testThis "Postgres union and intersection normalise like Cabal" testNormalisation
     , testThese "Stored text" (fmap storedTest storedCases)
     , testThese "Text input" (fmap inputTest inputCases)
+    , testThis "Import keeps the declared GHC ranges" testExtractTestedWith
     , testThis "tested_with round-trips through releases" testReleaseRoundTrip
     ]
 
@@ -103,6 +106,19 @@ inputTest (name, input, expected) = testThis name $ do
   for_ expected $ \multirange -> do
     fromPostgres <- runScalar "SELECT ?::version_multirange" (Only input)
     assertEqual "Postgres" multirange fromPostgres
+
+testExtractTestedWith :: TestEff ()
+testExtractTestedWith = do
+  assertEqual
+    "GHC terms are kept as ranges, other compilers are discarded"
+    (fromVersionRange (unionVersionRanges (orLaterVersion (mkVersion [8, 6])) (thisVersion (mkVersion [8, 4, 4]))))
+    ( extractTestedWith
+        [ (GHC, orLaterVersion (mkVersion [8, 6]))
+        , (GHCJS, thisVersion (mkVersion [8, 4]))
+        , (GHC, thisVersion (mkVersion [8, 4, 4]))
+        ]
+    )
+  assertEqual "No GHC term gives an empty multirange" (fromVersions []) (extractTestedWith [(GHCJS, anyVersion)])
 
 testReleaseRoundTrip :: RequireCallStack => TestEff ()
 testReleaseRoundTrip = do

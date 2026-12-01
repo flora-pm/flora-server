@@ -16,13 +16,13 @@
 -- If and when that package is fully imported later, we complete its data and change its status to "fully imported" without
 -- altering its id.
 module Flora.Domain.Import.Package
-  ( versionList
-  , newUploaderCache
+  ( newUploaderCache
   , persistImportOutput
   , parseString
   , extractPackageDataFromCabal
   , chooseNamespace
   , flattenCondTree
+  , extractTestedWith
   ) where
 
 import Control.Applicative ((<|>))
@@ -53,8 +53,7 @@ import Distribution.Types.BuildInfo.Lens qualified as L
 import Distribution.Types.PackageDescription ()
 import Distribution.Utils.Path (getSymbolicPath)
 import Distribution.Utils.ShortText (fromShortText)
-import Distribution.Version (Version, VersionRange, withinRange)
-import Distribution.Version qualified as Version
+import Distribution.Version (VersionRange, noVersion, unionVersionRanges)
 import Effectful
 import Effectful.Error.Static (Error)
 import Effectful.Error.Static qualified as Error
@@ -67,7 +66,7 @@ import Log
 import Optics.Core
 import RequireCallStack
 
-import Distribution.VersionMultirange (fromVersions)
+import Distribution.VersionMultirange (VersionMultirange, fromVersionRange)
 import Flora.Database
 import Flora.Domain.Category.Normalise
 import Flora.Domain.Import.Package.Types
@@ -112,68 +111,6 @@ flattenCondBranchAcc condAcc (CondBranch cond ifTrue maybeIfFalse) =
   let ifTrue' = flattenCondTreeAcc ((`cAnd` cond) <$> condAcc <|> Just cond) ifTrue
       ifFalse' = flattenCondTreeAcc ((`cAnd` cNot cond) <$> condAcc <|> Just (cNot cond)) =<< maybeToList maybeIfFalse
    in ifTrue' ++ ifFalse'
-
-versionList :: Set Version
-versionList =
-  Set.fromList
-    [ Version.mkVersion [9, 12, 2]
-    , Version.mkVersion [9, 12, 1]
-    , Version.mkVersion [9, 10, 3]
-    , Version.mkVersion [9, 10, 2]
-    , Version.mkVersion [9, 10, 1]
-    , Version.mkVersion [9, 8, 4]
-    , Version.mkVersion [9, 8, 3]
-    , Version.mkVersion [9, 8, 2]
-    , Version.mkVersion [9, 8, 1]
-    , Version.mkVersion [9, 6, 7]
-    , Version.mkVersion [9, 6, 6]
-    , Version.mkVersion [9, 6, 5]
-    , Version.mkVersion [9, 6, 4]
-    , Version.mkVersion [9, 6, 3]
-    , Version.mkVersion [9, 6, 2]
-    , Version.mkVersion [9, 6, 1]
-    , Version.mkVersion [9, 4, 8]
-    , Version.mkVersion [9, 4, 7]
-    , Version.mkVersion [9, 4, 6]
-    , Version.mkVersion [9, 4, 5]
-    , Version.mkVersion [9, 4, 4]
-    , Version.mkVersion [9, 4, 3]
-    , Version.mkVersion [9, 4, 2]
-    , Version.mkVersion [9, 4, 1]
-    , Version.mkVersion [9, 2, 8]
-    , Version.mkVersion [9, 2, 7]
-    , Version.mkVersion [9, 2, 6]
-    , Version.mkVersion [9, 2, 5]
-    , Version.mkVersion [9, 2, 4]
-    , Version.mkVersion [9, 2, 3]
-    , Version.mkVersion [9, 2, 2]
-    , Version.mkVersion [9, 2, 1]
-    , Version.mkVersion [9, 0, 2]
-    , Version.mkVersion [9, 0, 1]
-    , Version.mkVersion [8, 10, 7]
-    , Version.mkVersion [8, 10, 6]
-    , Version.mkVersion [8, 10, 5]
-    , Version.mkVersion [8, 10, 4]
-    , Version.mkVersion [8, 10, 3]
-    , Version.mkVersion [8, 10, 2]
-    , Version.mkVersion [8, 10, 1]
-    , Version.mkVersion [8, 8, 4]
-    , Version.mkVersion [8, 8, 3]
-    , Version.mkVersion [8, 8, 2]
-    , Version.mkVersion [8, 8, 1]
-    , Version.mkVersion [8, 6, 5]
-    , Version.mkVersion [8, 6, 4]
-    , Version.mkVersion [8, 6, 3]
-    , Version.mkVersion [8, 6, 2]
-    , Version.mkVersion [8, 6, 1]
-    , Version.mkVersion [8, 4, 4]
-    , Version.mkVersion [8, 4, 3]
-    , Version.mkVersion [8, 4, 2]
-    , Version.mkVersion [8, 4, 1]
-    , Version.mkVersion [8, 2, 2]
-    , Version.mkVersion [8, 0, 2]
-    , Version.mkVersion [7, 10, 3]
-    ]
 
 parseString
   :: (Error ImportError :> es, Log :> es)
@@ -317,7 +254,7 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , synopsis = display packageDesc.synopsis
               , description = display packageDesc.description
               , flags = ReleaseFlags flags
-              , testedWith = fromVersions . getVersions . extractTestedWith . Vector.fromList $ packageDesc.testedWith
+              , testedWith = extractTestedWith packageDesc.testedWith
               , deprecated = Nothing
               , revisedAt = Nothing
               , buildType = packageBuildType
@@ -526,20 +463,7 @@ isPackageInSet packageName (indexName, indexPackages)
   | packageName `Set.member` indexPackages = Just (Namespace indexName)
   | otherwise = Nothing
 
-extractTestedWith :: Vector (CompilerFlavor, VersionRange) -> Vector VersionRange
-extractTestedWith testedWithVector =
-  testedWithVector
-    & Vector.filter (\(flavour, _) -> flavour == GHC)
-    & Vector.filter (\(_, versionRange) -> any (`withinRange` versionRange) versionList)
-    & Vector.map snd
-
-getVersions :: Vector VersionRange -> Vector Version
-getVersions supportedCompilers =
-  foldMap
-    (\version -> Vector.foldMap (checkVersion version) supportedCompilers)
-    versionList
-checkVersion :: Version -> VersionRange -> Vector Version
-checkVersion version versionRange =
-  if version `withinRange` versionRange
-    then Vector.singleton version
-    else Vector.empty
+extractTestedWith :: [(CompilerFlavor, VersionRange)] -> VersionMultirange
+extractTestedWith testedWith =
+  fromVersionRange $
+    foldr unionVersionRanges noVersion [versionRange | (GHC, versionRange) <- testedWith]
