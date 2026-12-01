@@ -2,6 +2,8 @@
 
 Date: 2026-10-30
 
+Amended: 2026-12-01
+
 ## Status
 
 Accepted
@@ -35,22 +37,26 @@ This design has these problems:
 
 ## Decision
 
-### Flora will accept only three-component version expressions
+### Flora will store the `tested-with` range as declared
 
-The import will keep a `tested-with` term only under the following conditions:
+The import will keep each `tested-with` term where the compiler flavor is
+`GHC`. It will make the union of the `VersionRange` values of these terms. It
+will store this union without expansion.
 
-- The compiler flavor is `GHC`.
-- The term is `== X.Y.Z`, with exactly three components.
-
-The import will walk the `VersionRange` value. It will go into each `||`
-(`UnionVersionRanges`), and keep each `ThisVersion v` where `v` has three
-components.
-
-The import will discard the other version expressions: `== X.Y`, `== X.Y.*`,
-`^>=`, `>=`, `<`, and intersections. The set syntax `== { 9.4.8, 9.6.4 }` is a
-union of `ThisVersion` terms, so Flora will keep it.
+Flora will keep all version expressions: `== X.Y.Z`, `== X.Y`, `== X.Y.*`,
+`^>=`, `>=`, `<`, intersections, and the set syntax `== { 9.4.8, 9.6.4 }`. A
+version can have any number of components, for example `9.2.1.20211030`.
 
 We will remove all the hardcoded GHC versions and utilities from the codebase.
+
+### Version ranges in Postgres
+
+A new Postgres range type, `version_range`, has `int[]` as its subtype.
+Postgres creates the multirange type `version_multirange` from it. A version is
+an `int[]`: 9.4.8 is `'{9,4,8}'`.
+
+The type of `releases.tested_with` will change from `int[][]` to
+`version_multirange`.
 
 ### Storing compiler data
 
@@ -69,6 +75,9 @@ the properties that are specific to the family and not to the X.Y.Z version:
 
 GHC releases are numbered with an X.Y.Z versioning scheme. This table will
 hold the following information:
+
+* `version`: The X.Y.Z version as an `int[]`. A `version_multirange` can
+  contain this value.
 
 * `release_family` references the `ghc_release_families` table.
 
@@ -99,6 +108,14 @@ The data will come from the stack global hints yaml file.
 
 A new Arbiter cron will fetch the data from the upstream sources.
 
+### Tested-with badges
+
+The page of a package will show one badge for each row of `ghc_releases` that
+`releases.tested_with` contains (`tested_with @> ghc_releases.version`).
+
+Flora calculates the badges when it shows the page. Thus, a new GHC release
+shows on old releases without a new import.
+
 ### Compiler pages
 
 - `/compilers/ghc` will list the families, from newest to oldest. It will show
@@ -113,14 +130,16 @@ A new Arbiter cron will fetch the data from the upstream sources.
 ### Search queries
 
 For later search purposes, the `latest_versions` materialized view will
-get a `tested_with` column, with its content from `releases.tested_with`.
+get a `tested_with` column of type `version_multirange`, with its content from
+`releases.tested_with`.
 
 ### Backfill
 
-The current rows of `releases.tested_with` contain versions that Flora
-expanded from ranges. After the import logic changes, these rows will not be
-correct. For example, `accelerate` will keep its badges until Flora imports it
-again.
+The migration converts each current row of `releases.tested_with` to a
+multirange of single versions (`[v,v]`). These versions are the ones that Flora
+expanded from ranges with the hardcoded list. They are not the declared ranges.
+For example, `accelerate` will keep about 35 single versions instead of `>= 8.6`
+until Flora imports it again.
 
 Thus, we will do the following things:
 
@@ -130,10 +149,15 @@ Thus, we will do the following things:
 ## Consequences
 
 - A new GHC release will show up in Flora without a code change. Package pages
-  will update as Flora imports new revisions and versions.
+  will show it for each release whose declared range contains it.
 
-- Releases that declare only ranges, `== X.Y`, or `== X.Y.*` will show no badges.
-  This is approximately 10% of the releases that declare GHC.
+- Open ranges will show one badge for each known GHC release in the range.
+  `accelerate` (`>= 8.6`) will show a badge for each release from 8.6 to the
+  latest one. This list grows with each new GHC release.
+
+- Flora will have two implementations of version range semantics: Cabal in
+  Haskell and `version_multirange` in Postgres. The property tests must keep
+  them in agreement.
 
 - Flora will depend on three external sources.
 
@@ -142,4 +166,3 @@ Thus, we will do the following things:
 - MicroHs and all compilers other than GHC.
 - GHC pre-releases and pulled releases on the compiler pages.
 - Search syntax and search controls.
-- Ranges, `^>=`, `== X.Y` and `== X.Y.*` in `tested-with`.
