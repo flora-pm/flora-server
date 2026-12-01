@@ -35,7 +35,7 @@ WHERE pc.release_id = ?
 ORDER BY sl.kind, sl.name, sr.condition NULLS FIRST
       |]
       (Only releaseId)
-  pure $
+  pure
     ( (Vector.fromList . reverse)
         <$> Map.fromListWith
           (<>)
