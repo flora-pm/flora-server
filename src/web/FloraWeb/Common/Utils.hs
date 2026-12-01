@@ -14,12 +14,13 @@ import Effectful
 import Effectful.Dispatch.Static (unsafeEff_)
 import Effectful.Error.Static (Error, runErrorNoCallStack, throwError)
 import Servant (Handler, Header, Headers, NoContent (..), ServerError, addHeader, runHandler)
-import Web.Cookie (SetCookie)
+
+import FloraWeb.Common.Auth.Types (SessionCookie)
 
 redirect :: Text -> Headers '[Header "Location" Text] NoContent
 redirect destination = addHeader destination NoContent
 
-redirectWithCookie :: Text -> SetCookie -> Headers '[Header "Location" Text, Header "Set-Cookie" SetCookie] NoContent
+redirectWithCookie :: Text -> SessionCookie -> Headers '[Header "Location" Text, Header "Set-Cookie" SessionCookie] NoContent
 redirectWithCookie destination cookie =
   addHeader destination (addHeader cookie NoContent)
 

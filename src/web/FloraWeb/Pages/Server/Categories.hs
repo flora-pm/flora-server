@@ -9,7 +9,7 @@ import Effectful.Time qualified as Time
 import Lucid (Html)
 import Network.HTTP.Types (notFound404)
 import RequireCallStack
-import Servant (Headers (..), ServerError, ServerT)
+import Servant (ServerError, ServerT)
 
 import Flora.Database
 import Flora.Environment.Env (FeatureEnv, FloraEnv (..))
@@ -18,14 +18,14 @@ import Flora.Model.Category.Types (Category (..))
 import Flora.Model.Package.Query qualified as Query
 import Flora.Model.User (User)
 import Flora.Monad
-import FloraWeb.Common.Auth.Types (SessionWithCookies)
+import FloraWeb.Common.Auth.Types (Session)
 import FloraWeb.Pages.Routes.Categories (Routes, Routes' (..))
 import FloraWeb.Pages.Templates (TemplateEnv (..), defaultTemplateEnv, render, templateFromSession)
 import FloraWeb.Pages.Templates.Error
 import FloraWeb.Pages.Templates.Screens.Categories qualified as Template
 import FloraWeb.Types (FloraEff)
 
-server :: RequireCallStack => SessionWithCookies (Maybe User) -> ServerT Routes FloraEff
+server :: RequireCallStack => Session (Maybe User) -> ServerT Routes FloraEff
 server sessionWithCookies =
   Routes'
     { index = indexHandler sessionWithCookies
@@ -34,9 +34,9 @@ server sessionWithCookies =
 
 indexHandler
   :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es)
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> FloraM es (Html ())
-indexHandler (Headers session _) = do
+indexHandler session = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   categories <- withReadOnlyPool pool Query.getAllCategories
@@ -56,10 +56,10 @@ showHandler
      , RequireCallStack
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Text
   -> FloraM es (Html ())
-showHandler (Headers session _) categorySlug = do
+showHandler session categorySlug = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   now <- Time.currentTime

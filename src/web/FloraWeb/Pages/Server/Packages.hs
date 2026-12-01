@@ -22,7 +22,7 @@ import Effectful.Time qualified as Time
 import Lucid
 import Network.HTTP.Types (notFound404)
 import RequireCallStack
-import Servant (Headers (..), ServerError, ServerT)
+import Servant (ServerError, ServerT)
 import Servant.Server (err404)
 
 import Advisories.Model.Affected.Query qualified as Query
@@ -97,10 +97,10 @@ listPackagesHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Maybe (Positive Word)
   -> FloraM es (Html ())
-listPackagesHandler (Headers session _) pageParam = do
+listPackagesHandler session pageParam = do
   let pageNumber = pageParam ?: PositiveUnsafe 1
   templateEnv' <- templateFromSession session defaultTemplateEnv
   now <- Time.currentTime
@@ -121,11 +121,11 @@ showNamespaceHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> Maybe (Positive Word)
   -> FloraM es (Html ())
-showNamespaceHandler (Headers session _) packageNamespace pageParam = do
+showNamespaceHandler session packageNamespace pageParam = do
   FloraEnv{pool} <- Reader.ask
   let pageNumber = pageParam ?: PositiveUnsafe 1
   templateDefaults <- templateFromSession session defaultTemplateEnv
@@ -152,7 +152,7 @@ showPackageHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> FloraM es (Html ())
@@ -167,7 +167,7 @@ showVersionHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Version
@@ -183,12 +183,12 @@ showPackageVersion
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Maybe Version
   -> FloraM es (Html ())
-showPackageVersion (Headers session _) packageNamespace packageName mversion = do
+showPackageVersion session packageNamespace packageName mversion = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   (package, release, releases) <-
@@ -261,20 +261,20 @@ showDependentsHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Maybe (Positive Word)
   -> Maybe Text
   -> FloraM es (Html ())
-showDependentsHandler s@(Headers session _) packageNamespace packageName mPage mSearch = do
+showDependentsHandler session packageNamespace packageName mPage mSearch = do
   FloraEnv{pool} <- Reader.ask
   package <- guardThatPackageExists pool packageNamespace packageName >>= maybe (web404 session) pure
   maybeLatestRelease <- withReadOnlyPool pool $ Query.getLatestPackageRelease package.packageId
   case maybeLatestRelease of
     Nothing -> throwError err404
     Just latestRelease ->
-      showVersionDependentsHandler s packageNamespace packageName latestRelease.version mPage mSearch
+      showVersionDependentsHandler session packageNamespace packageName latestRelease.version mPage mSearch
 
 showVersionDependentsHandler
   :: ( Error ServerError :> es
@@ -285,18 +285,18 @@ showVersionDependentsHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Version
   -> Maybe (Positive Word)
   -> Maybe Text
   -> FloraM es (Html ())
-showVersionDependentsHandler s packageNamespace packageName version Nothing mSearch =
-  showVersionDependentsHandler s packageNamespace packageName version (Just $ PositiveUnsafe 1) mSearch
-showVersionDependentsHandler s packageNamespace packageName version pageNumber (Just "") =
-  showVersionDependentsHandler s packageNamespace packageName version pageNumber Nothing
-showVersionDependentsHandler (Headers session _) packageNamespace packageName version (Just pageNumber) mSearch = do
+showVersionDependentsHandler session packageNamespace packageName version Nothing mSearch =
+  showVersionDependentsHandler session packageNamespace packageName version (Just $ PositiveUnsafe 1) mSearch
+showVersionDependentsHandler session packageNamespace packageName version pageNumber (Just "") =
+  showVersionDependentsHandler session packageNamespace packageName version pageNumber Nothing
+showVersionDependentsHandler session packageNamespace packageName version (Just pageNumber) mSearch = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   (package, release) <-
@@ -345,18 +345,18 @@ showDependenciesHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> FloraM es (Html ())
-showDependenciesHandler s@(Headers session _) packageNamespace packageName = do
+showDependenciesHandler session packageNamespace packageName = do
   FloraEnv{pool} <- Reader.ask
   package <- guardThatPackageExists pool packageNamespace packageName >>= maybe (web404 session) pure
   maybeLatestRelease <- withReadOnlyPool pool $ Query.getLatestPackageRelease package.packageId
   case maybeLatestRelease of
     Nothing -> throwError err404
     Just latestRelease ->
-      showVersionDependenciesHandler s packageNamespace packageName latestRelease.version
+      showVersionDependenciesHandler session packageNamespace packageName latestRelease.version
 
 showVersionDependenciesHandler
   :: ( Error ServerError :> es
@@ -366,12 +366,12 @@ showVersionDependenciesHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Version
   -> FloraM es (Html ())
-showVersionDependenciesHandler (Headers session _) packageNamespace packageName version = do
+showVersionDependenciesHandler session packageNamespace packageName version = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   (package, release) <-
@@ -414,11 +414,11 @@ showChangelogHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> FloraM es (Html ())
-showChangelogHandler s@(Headers session _) packageNamespace packageName = do
+showChangelogHandler session packageNamespace packageName = do
   FloraEnv{pool} <- Reader.ask
   package <- guardThatPackageExists pool packageNamespace packageName >>= maybe (web404 session) pure
   maybeLatestRelease <-
@@ -427,7 +427,7 @@ showChangelogHandler s@(Headers session _) packageNamespace packageName = do
   case maybeLatestRelease of
     Nothing -> throwError err404
     Just latestRelease ->
-      showVersionChangelogHandler s packageNamespace packageName latestRelease.version
+      showVersionChangelogHandler session packageNamespace packageName latestRelease.version
 
 showVersionChangelogHandler
   :: ( Error ServerError :> es
@@ -436,12 +436,12 @@ showVersionChangelogHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Version
   -> FloraM es (Html ())
-showVersionChangelogHandler (Headers session _) packageNamespace packageName version = do
+showVersionChangelogHandler session packageNamespace packageName version = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   (package, release) <-
@@ -479,11 +479,11 @@ listVersionsHandler
      , Reader FloraEnv :> es
      , Time.Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> FloraM es (Html ())
-listVersionsHandler (Headers session _) packageNamespace packageName = do
+listVersionsHandler session packageNamespace packageName = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   now <- Time.currentTime
@@ -527,13 +527,13 @@ getTarballHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> Version
   -> Text
   -> FloraM es ByteString
-getTarballHandler (Headers session _) packageNamespace packageName version tarballName = do
+getTarballHandler session packageNamespace packageName version tarballName = do
   FloraEnv{pool} <- Reader.ask
   features <- Reader.ask @FeatureEnv
   unless (isJust features.blobStoreImpl) $ throwError err404
@@ -554,11 +554,11 @@ showPackageSecurityHandler
      , Reader FeatureEnv :> es
      , Reader FloraEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> Namespace
   -> PackageName
   -> FloraM es (Html ())
-showPackageSecurityHandler (Headers session _) packageNamespace packageName = do
+showPackageSecurityHandler session packageNamespace packageName = do
   FloraEnv{pool} <- Reader.ask
   templateEnv' <- templateFromSession session defaultTemplateEnv
   package <- guardThatPackageExists pool packageNamespace packageName >>= maybe (web404 session) pure

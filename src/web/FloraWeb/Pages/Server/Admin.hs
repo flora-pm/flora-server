@@ -14,7 +14,7 @@ import Effectful.Reader.Static (ask)
 import Lucid
 import Optics.Core
 import RequireCallStack
-import Servant (HasServer (..), Headers (..))
+import Servant (HasServer (..))
 
 import Flora.Environment.Env (FeatureEnv (..), FloraEnv (..))
 import Flora.Model.Admin.Report
@@ -38,7 +38,7 @@ import FloraWeb.Types (AdminArbiterConfig, RouteEffects, fetchFloraEnv)
 server
   :: RequireCallStack
   => AdminArbiterConfig
-  -> SessionWithCookies User
+  -> Session User
   -> ServerT Routes (Eff RouteEffects)
 server arbiterUiConfig session =
   Routes'
@@ -49,8 +49,8 @@ server arbiterUiConfig session =
     , groups = Groups.server session
     }
 
-indexHandler :: SessionWithCookies User -> FloraM RouteEffects (Html ())
-indexHandler (Headers session _) = do
+indexHandler :: Session User -> FloraM RouteEffects (Html ())
+indexHandler session = do
   templateEnv <-
     templateFromSession session defaultTemplateEnv
       >>= \te -> pure $ set (#activeElements % #adminDashboard) True te
@@ -58,8 +58,8 @@ indexHandler (Headers session _) = do
   report <- liftIO $ withPool pool getReport
   render templateEnv (Templates.index report)
 
-fetchMetadataHandler :: RequireCallStack => SessionWithCookies User -> FloraM RouteEffects FetchMetadataResponse
-fetchMetadataHandler (Headers session _) = do
+fetchMetadataHandler :: RequireCallStack => Session User -> FloraM RouteEffects FetchMetadataResponse
+fetchMetadataHandler session = do
   FloraEnv{workerEnv} <- liftIO $ fetchFloraEnv session.webEnvStore
 
   liftIO $ void $ schedulePackageUploadersJob workerEnv

@@ -7,6 +7,7 @@ import Data.Maybe
 import Data.Text (Text)
 import Data.Text.Display
 import Effectful
+import Effectful.Error.Static (Error)
 import Effectful.Reader.Static (Reader)
 import Effectful.Reader.Static qualified as Reader
 import Effectful.Time
@@ -15,7 +16,7 @@ import Lucid (Html)
 import Optics.Core
 import RequireCallStack
 import Sel.Hashing.Password qualified as Sel
-import Servant (Headers (..), ServerT)
+import Servant (ServerError, ServerT)
 
 import Flora.Database
 import Flora.Environment.Env
@@ -33,7 +34,7 @@ import FloraWeb.Pages.Templates.Screens.Sessions as Sessions
 import FloraWeb.Session
 import FloraWeb.Types (FloraEff)
 
-server :: RequireCallStack => SessionWithCookies (Maybe User) -> ServerT Routes FloraEff
+server :: RequireCallStack => Session (Maybe User) -> ServerT Routes FloraEff
 server s =
   Routes'
     { new = newSessionHandler s
@@ -51,8 +52,8 @@ renderAuthFailure session = do
   let templateEnv = templateDefaults & (#flashError ?~ mkError "Could not authenticate")
   render templateEnv Sessions.newSession
 
-newSessionHandler :: SessionWithCookies (Maybe User) -> FloraEff NewSessionResult
-newSessionHandler (Headers session _) = do
+newSessionHandler :: Session (Maybe User) -> FloraEff NewSessionResult
+newSessionHandler session = do
   let mUser = session.user
   case mUser of
     Nothing -> do
@@ -70,11 +71,11 @@ newSessionHandler (Headers session _) = do
       pure $ AlreadyAuthenticated "/"
 
 createSessionHandler
-  :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
-  => SessionWithCookies (Maybe User)
+  :: (Error ServerError :> es, IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
+  => Session (Maybe User)
   -> LoginForm
   -> FloraM es CreateSessionResult
-createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
+createSessionHandler session LoginForm{email, password, totp} = do
   FloraEnv{pool} <- Reader.ask
   mUser <- withReadOnlyPool pool $ Query.getUserByEmail email
   case mUser of
@@ -91,7 +92,7 @@ createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
                 then guardThatUserHasProvidedTOTP session totp $ \userCode -> checkTOTPIsValid session userCode user
                 else do
                   sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
-                  let sessionCookie = craftSessionCookie sessionId True
+                  sessionCookie <- craftSessionCookie sessionId
                   pure $ AuthenticationSuccess ("/", sessionCookie)
             else do
               Log.logInfo_ "Invalid password"
@@ -103,7 +104,7 @@ createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
           pure $ AuthenticationFailure body
 
 checkTOTPIsValid
-  :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
+  :: (Error ServerError :> es, IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
   => Session (Maybe User)
   -> Text
   -> User
@@ -115,16 +116,19 @@ checkTOTPIsValid session userCode user = do
     then do
       Log.logInfo_ "[+] User connected!"
       sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
-      let sessionCookie = craftSessionCookie sessionId True
+      sessionCookie <- craftSessionCookie sessionId
       pure $ AuthenticationSuccess ("/", sessionCookie)
     else do
       Log.logInfo_ "[+] Couldn't authenticate user's TOTP code"
       body <- renderAuthFailure session
       pure $ AuthenticationFailure body
 
-deleteSessionHandler :: (IOE :> es, Reader FloraEnv :> es) => PersistentSessionId -> FloraM es DeleteSessionResponse
+deleteSessionHandler
+  :: (Error ServerError :> es, IOE :> es, Reader FloraEnv :> es)
+  => PersistentSessionId
+  -> FloraM es DeleteSessionResponse
 deleteSessionHandler sessionId = do
   FloraEnv{pool} <- Reader.ask
   Log.logInfo_ $ "[+] Logging-off session " <> display sessionId
   withReadWritePool pool $ deleteSession sessionId
-  pure $ redirectWithCookie "/" emptySessionCookie
+  redirectWithCookie "/" <$> emptySessionCookie
