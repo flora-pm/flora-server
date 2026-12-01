@@ -481,7 +481,7 @@ library flora-web
     servant-prometheus,
     servant-server,
     stm,
-    text,
+    text >=2.1.2,
     text-display,
     time,
     torsor,
