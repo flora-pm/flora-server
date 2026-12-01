@@ -51,7 +51,7 @@ userSettingsHandler session = do
           & #title
             .~ "Account settings"
   render templateEnv $
-    Settings.dashboard session.sessionId user
+    Settings.dashboard user
 
 userSecuritySettingsHandler :: (IOE :> es, Reader FeatureEnv :> es) => Session User -> FloraM es (Html ())
 userSecuritySettingsHandler session = do

@@ -2,6 +2,7 @@
 
 module FloraWeb.Pages.Server.Sessions where
 
+import Control.Monad (when)
 import Control.Monad.IO.Class
 import Data.Maybe
 import Data.Text (Text)
@@ -26,7 +27,7 @@ import Flora.Model.User.Query qualified as Query
 import Flora.Monad
 import FloraWeb.Common.Auth
 import FloraWeb.Common.Auth.TwoFactor qualified as TwoFactor
-import FloraWeb.Common.Guards (guardThatUserHasProvidedTOTP)
+import FloraWeb.Common.Guards (guardThatRequestIsSameOrigin, guardThatUserHasProvidedTOTP)
 import FloraWeb.Common.Utils
 import FloraWeb.Pages.Routes.Sessions
 import FloraWeb.Pages.Templates
@@ -39,7 +40,7 @@ server s =
   Routes'
     { new = newSessionHandler s
     , create = createSessionHandler s
-    , delete = deleteSessionHandler
+    , delete = deleteSessionHandler s
     }
 
 -- | Render the login page with a generic "Could not authenticate" flash error.
@@ -125,10 +126,15 @@ checkTOTPIsValid session userCode user = do
 
 deleteSessionHandler
   :: (Error ServerError :> es, IOE :> es, Reader FloraEnv :> es)
-  => PersistentSessionId
+  => Session (Maybe User)
+  -> Maybe Text
+  -> Maybe Text
+  -> Maybe Text
   -> FloraM es DeleteSessionResponse
-deleteSessionHandler sessionId = do
-  FloraEnv{pool} <- Reader.ask
-  Log.logInfo_ $ "[+] Logging-off session " <> display sessionId
-  withReadWritePool pool $ deleteSession sessionId
+deleteSessionHandler session secFetchSite origin host = do
+  guardThatRequestIsSameOrigin secFetchSite origin host
+  when (isJust session.user) $ do
+    FloraEnv{pool} <- Reader.ask
+    Log.logInfo_ $ "[+] Logging-off session " <> display session.sessionId
+    withReadWritePool pool $ deleteSession session.sessionId
   redirectWithCookie "/" <$> emptySessionCookie

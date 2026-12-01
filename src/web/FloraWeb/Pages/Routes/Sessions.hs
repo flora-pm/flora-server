@@ -72,7 +72,9 @@ instance GSOP.Generic CreateSessionResult
 
 type DeleteSession =
   "delete"
-    :> Capture "session_id" PersistentSessionId
+    :> Header "Sec-Fetch-Site" Text
+    :> Header "Origin" Text
+    :> Header "Host" Text
     :> Verb 'POST 301 '[HTML] DeleteSessionResponse
 
 type DeleteSessionResponse =
