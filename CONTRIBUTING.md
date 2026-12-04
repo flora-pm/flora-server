@@ -172,7 +172,7 @@ The following Haskell command-line tools have to be installed:
 * [`changelog-d`](https://codeberg.org/fgaz/changelog-d/releases/tag/v1.0) 1.0: To generate the changelog. Not on Hackage; install it from the Codeberg release.
 
 ```
-cabal install --ignore-project fourmolu-0.20.0.0 hlint-3.10 apply-refact cabal-gild ghcid ghc-tags eventlog2html --semaphore -j
+cabal install --ignore-project fourmolu-0.21.0.0 hlint-3.10 apply-refact cabal-gild ghcid ghc-tags eventlog2html --semaphore -j
 ```
 
 (Some of the above packages could have incompatible dependencies, so consider installing them separately with `cabal install`)

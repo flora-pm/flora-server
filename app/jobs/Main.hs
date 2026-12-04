@@ -224,8 +224,7 @@ arbiterLogCallback component logger level message context =
     toLogBaseLevel = \case
       Worker.Debug -> LogTrace
       Worker.Info -> LogInfo
-      Worker.Warning -> LogAttention
-      Worker.Error -> LogAttention
+      (Worker.Warning; Worker.Error) -> LogAttention
 
 checkJobsEnvForThunks :: (IOE :> es, Log :> es) => FloraJobsEnv -> Eff es ()
 checkJobsEnvForThunks env = do

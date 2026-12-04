@@ -3,12 +3,10 @@ module Servant.API.ContentTypes.GZip where
 import Codec.Compression.GZip qualified as GZip
 import Data.ByteString.Lazy (ByteString)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Typeable (Typeable)
 import Network.HTTP.Media.MediaType ((//))
 import Servant.API.ContentTypes (Accept (..), MimeRender (..), MimeUnrender (..))
 
 data GZipped
-  deriving (Typeable)
 
 instance Accept GZipped where
   contentTypes _ = "application" // "x-gzip" :| []
