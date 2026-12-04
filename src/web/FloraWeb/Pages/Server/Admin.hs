@@ -3,7 +3,6 @@
 module FloraWeb.Pages.Server.Admin where
 
 import Arbiter.Servant qualified as ArbS
-import Arbiter.Servant.Server qualified as ArbS
 import Arbiter.Servant.UI qualified as ArbUI
 import Control.Monad (void)
 import Control.Monad.IO.Class

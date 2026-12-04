@@ -1,9 +1,10 @@
 ARG APPLY_REFACT_VERSION=0.15.0.0
 ARG BASE_IMAGE_VERSION=22.04
-ARG CABAL_VERSION=3.16.1.0
-ARG FOURMOLU_VERSION=0.20.0.0
-ARG GHC_VERSION=9.10.3
+ARG CABAL_VERSION=3.18.2.0
+ARG FOURMOLU_VERSION=0.21.0.0
+ARG GHC_VERSION=9.14.2
 ARG GHCID_VERSION=1.0.0
+ARG HLINT_TOOLS_GHC_VERSION=9.12.4
 ARG HLINT_VERSION=3.10
 ARG HLS_VERSION=2.15.0.0
 ARG CABAL_GILD_VERSION=1.8.4.2
@@ -53,6 +54,7 @@ ARG APPLY_REFACT_VERSION
 ARG FOURMOLU_VERSION
 ARG GHC_VERSION
 ARG GHCID_VERSION
+ARG HLINT_TOOLS_GHC_VERSION
 ARG HLINT_VERSION
 ARG CABAL_GILD_VERSION
 
@@ -63,16 +65,16 @@ COPY --from=ghcup /out/ghcup /opt/ghcup
 
 RUN cabal update
 
-RUN ghcup install ghc 9.6.7
-RUN ghcup run --ghc 9.6.7 -- cabal install --install-method=copy --installdir=out/ -j apply-refact-$APPLY_REFACT_VERSION
-RUN ghcup rm ghc 9.6.7
+RUN ghcup install ghc $HLINT_TOOLS_GHC_VERSION
+RUN ghcup run --ghc $HLINT_TOOLS_GHC_VERSION -- cabal install --install-method=copy --installdir=out/ -j apply-refact-$APPLY_REFACT_VERSION
+RUN ghcup run --ghc $HLINT_TOOLS_GHC_VERSION -- cabal install --install-method=copy --installdir=out/ -j hlint-$HLINT_VERSION
+RUN ghcup rm ghc $HLINT_TOOLS_GHC_VERSION
 RUN ghcup gc -t -p -s -c
 
 RUN ghcup install ghc $GHC_VERSION
 RUN ghcup set ghc $GHC_VERSION
 
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j fourmolu-$FOURMOLU_VERSION
-RUN cabal install --install-method=copy --installdir=out/ --semaphore -j hlint-$HLINT_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j cabal-gild-$CABAL_GILD_VERSION
 RUN cabal install --install-method=copy --installdir=out/ --semaphore -j ghcid-$GHCID_VERSION
 
@@ -92,8 +94,6 @@ COPY --from=setup-haskell-tools /opt/ghcup /opt/ghcup
 ENV PATH="/opt/ghcup/.ghcup/bin:/opt/bin:$PATH"
 ENV GHCUP_INSTALL_BASE_PREFIX="/opt/ghcup"
 
-RUN ghcup install ghc $GHC_VERSION
-RUN ghcup set ghc $GHC_VERSION
 RUN ghcup install hls $HLS_VERSION --set
 
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
