@@ -15,4 +15,4 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Ensure SHA pinned actions
-        uses: hyland/github-actions-ensure-sha-pinned-actions@7c808e85e9bfbc8e97f2c0307ce50c09dba212cc # 2f3ddf54eb417c4b01d59a068cff4f914e91e272
+        uses: hyland/github-actions-ensure-sha-pinned-actions@9cb09da16763eeaa72bb2fb1c7bbc2348d3ee8ed # 2f3ddf54eb417c4b01d59a068cff4f914e91e272
