@@ -20,7 +20,6 @@ import Data.Text (Text, unpack)
 import Data.Text.Display
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 import Data.Time (UTCTime)
-import Data.Typeable (Typeable)
 import Data.UUID (UUID)
 import Data.Vector (Vector)
 import Database.PostgreSQL.Entity.Types (Entity, GenericEntity, TableName)
@@ -136,7 +135,7 @@ instance ToField ImportStatus where
   toField = Escape . encodeUtf8 . display
 
 newtype SupportedCompilers = Vector (CompilerFlavor, VersionRange)
-  deriving stock (Eq, Generic, Show, Typeable)
+  deriving stock (Eq, Generic, Show)
   deriving
     (FromJSON, ToJSON)
     via (CustomJSON '[FieldLabelModifier '[CamelToSnake]] SupportedCompilers)

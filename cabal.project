@@ -1,7 +1,7 @@
 packages:
     ./
 
-with-compiler: ghc-9.10.3
+with-compiler: ghc-9.14.2
 
 active-repositories: hackage.haskell.org
 
@@ -16,9 +16,25 @@ jobs: $ncpus
 package *
   ghc-options: +RTS -I0 -RTS -finfo-table-map -fdistinct-constructor-tables -fwrite-ide-info
 
-index-state: 2026-12-01T00:00:00Z
+index-state: 2026-12-04T00:00:00Z
 
-allow-newer: hsec-tools:pandoc, senbei:base
+allow-newer:
+  , base32:base
+  , bytebuild:base
+  , cborg:base
+  , cborg:containers
+  , hsec-tools:pandoc
+  , lucid:base
+  , postgresql-simple:base
+  , postgresql-simple:containers
+  , postgresql-simple:template-haskell
+  , purl:containers
+  , senbei:time
+  , serialise:base
+  , serialise:containers
+  , serialise:time
+  , servant-prometheus:base
+  , tz:template-haskell
 
 constraints:
   , any.Cabal ==3.16.1.0
@@ -85,6 +101,11 @@ source-repository-package
   type: git
   location: https://github.com/ocharles/servant-prometheus
   tag: 2082694e49627a2deac8be08da0e875695985a25
+
+source-repository-package
+  type: git
+  location: https://github.com/brandonchinn178/kdl-hs
+  tag: 8b70e13a028d737ead42d1af496066f116a5b5c6
 
 source-repository-package
   type: git
