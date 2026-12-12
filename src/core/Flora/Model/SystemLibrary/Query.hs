@@ -36,7 +36,7 @@ ORDER BY sl.kind, sl.name, sr.condition NULLS FIRST
       |]
       (Only releaseId)
   pure
-    ( (Vector.fromList . reverse)
+    ( Vector.fromList . reverse
         <$> Map.fromListWith
           (<>)
           [ (CanonicalComponent componentName componentType, [info])

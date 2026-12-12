@@ -29,6 +29,7 @@ import Control.Applicative ((<|>))
 import Control.DeepSeq (force)
 import Control.Exception ()
 import Data.ByteString qualified as BS
+import Data.List qualified as List
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe as Maybe
 import Data.MemCache (MemCache)
@@ -65,6 +66,7 @@ import GHC.List (List)
 import Log
 import Optics.Core
 import RequireCallStack
+import System.FilePath qualified as FilePath
 
 import Distribution.VersionMultirange (VersionMultirange, fromVersionRange)
 import Flora.Database
@@ -229,6 +231,21 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , deprecationInfo = Nothing
               }
 
+      let findDocumentPath :: [Text] -> [Text] -> Maybe Text
+          findDocumentPath baseNames extensions =
+            (fmap getSymbolicPath packageDesc.extraDocFiles <> fmap getSymbolicPath packageDesc.extraSrcFiles)
+              & List.find hasKnownName
+              & fmap pack
+            where
+              hasKnownName :: FilePath -> Bool
+              hasKnownName entry =
+                FilePath.takeDirectory entry == "."
+                  && lowered (FilePath.takeBaseName entry) `elem` baseNames
+                  && lowered (FilePath.takeExtension entry) `elem` extensions
+              lowered :: FilePath -> Text
+              lowered = Text.toLower . pack
+          readmePath = findDocumentPath ["readme"] ["", ".txt", ".html", ".md", ".markdown"]
+          changelogPath = findDocumentPath ["news", "changelog", "change_log", "changes"] ["", ".txt", ".md", ".markdown"]
       let release =
             Release
               { releaseId
@@ -259,6 +276,8 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , revisedAt = Nothing
               , buildType = packageBuildType
               , uploaderId = mPackageUploaderId
+              , readmePath
+              , changelogPath
               }
 
       let extractCondTreeComponent' :: L.HasBuildInfo component => ComponentType -> Text -> CondTree ConfVar c component -> ComponentWithDependencies
