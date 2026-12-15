@@ -131,8 +131,8 @@ collectAffectedPackages advisoryId affectedPackages = do
               Repository _ (RepositoryName repositoryName) affectedPackageName ->
                 (Namespace repositoryName, PackageName (Text.pack . unPackageName $ affectedPackageName))
               GHC _ -> (Namespace "hackage", PackageName "ghc")
-      package <- guardThatPackageExists pool namespace packageName
-      case package of
+      mPackage <- guardThatPackageExists pool namespace packageName
+      case mPackage of
         Nothing -> do
           Log.logAttention "Affected package does not exist, skipping affected-package link" $
             object

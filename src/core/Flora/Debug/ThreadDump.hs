@@ -10,15 +10,14 @@ module Flora.Debug.ThreadDump
 import Control.Concurrent.MVar (newMVar, putMVar, tryTakeMVar)
 import Control.Exception (SomeException, bracket, try)
 import Control.Monad (forM, forM_, unless)
-import Data.List (isInfixOf, sortOn)
+import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Time.Clock (getCurrentTime)
 import Data.Time.Format.ISO8601 (iso8601Show)
 import GHC.Conc (getNumCapabilities, getNumProcessors)
 import GHC.Conc.Sync
-  ( BlockReason (..)
-  , ThreadId
+  ( ThreadId
   , ThreadStatus (..)
   , labelThread
   , listThreads

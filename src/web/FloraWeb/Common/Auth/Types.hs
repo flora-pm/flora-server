@@ -14,14 +14,14 @@ import Servant.API (AuthProtect, FromHttpApiData, ToHttpApiData)
 import Servant.Server
 import Servant.Server.Experimental.Auth (AuthServerData)
 
+import Flora.Environment.Env
 import Flora.Model.PersistentSession
 import Flora.Model.User
-import FloraWeb.Types
 
 data Session (a :: Type) = Session
   { sessionId :: PersistentSessionId
   , user :: a
-  , webEnvStore :: WebEnvStore
+  , floraEnv :: FloraEnv
   , requestID :: Text
   }
   deriving stock (Generic)

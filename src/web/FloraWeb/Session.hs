@@ -11,7 +11,6 @@ module FloraWeb.Session
   , craftSessionCookie
   , emptySessionCookie
   , orServerError
-  , getEnv
   )
 where
 
@@ -19,18 +18,15 @@ import Data.Bifunctor (first)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.UUID qualified as UUID
-import Effectful (Eff, type (:>))
+import Effectful (type (:>))
 import Effectful.Error.Static (Error, throwError)
-import Effectful.Internal.Monad (unsafeEff_)
 import Log qualified
 import Senbei qualified
 import Servant (ServerError, err500)
 
-import Flora.Environment.Env (FloraEnv)
 import Flora.Model.PersistentSession
 import Flora.Monad
 import FloraWeb.Common.Auth.Types
-import FloraWeb.Types (fetchFloraEnv)
 
 newtype SessionIdCookie = SessionIdCookie PersistentSessionId
 
@@ -54,10 +50,6 @@ instance Senbei.HasCookie ClearedCookie where
   toCookieValue ClearedCookie = ""
   fromCookieValue "" = Right ClearedCookie
   fromCookieValue value = Left $ "Cookie is not empty: " <> value
-
-getEnv :: Session a -> Eff es FloraEnv
-getEnv Session{webEnvStore} = do
-  unsafeEff_ $ fetchFloraEnv webEnvStore
 
 sessionCookieName :: Either Text Senbei.CookieName
 sessionCookieName = first Text.show $ Senbei.mkNonEmptyRestrictedText "flora_server_session"
