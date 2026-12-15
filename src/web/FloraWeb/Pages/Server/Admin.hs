@@ -3,7 +3,6 @@
 module FloraWeb.Pages.Server.Admin where
 
 import Arbiter.Servant qualified as ArbS
-import Arbiter.Servant.Server qualified as ArbS
 import Arbiter.Servant.UI qualified as ArbUI
 import Control.Monad (void)
 import Control.Monad.IO.Class
@@ -33,7 +32,7 @@ import FloraWeb.Pages.Templates
   , templateFromSession
   )
 import FloraWeb.Pages.Templates.Admin qualified as Templates
-import FloraWeb.Types (AdminArbiterConfig, RouteEffects, fetchFloraEnv)
+import FloraWeb.Types (AdminArbiterConfig, RouteEffects)
 
 server
   :: RequireCallStack
@@ -54,18 +53,13 @@ indexHandler session = do
   templateEnv <-
     templateFromSession session defaultTemplateEnv
       >>= \te -> pure $ set (#activeElements % #adminDashboard) True te
-  FloraEnv{pool} <- liftIO $ fetchFloraEnv session.webEnvStore
-  report <- liftIO $ withPool pool getReport
+  report <- liftIO $ withPool session.floraEnv.pool getReport
   render templateEnv (Templates.index report)
 
 fetchMetadataHandler :: RequireCallStack => Session User -> FloraM RouteEffects FetchMetadataResponse
 fetchMetadataHandler session = do
-  FloraEnv{workerEnv} <- liftIO $ fetchFloraEnv session.webEnvStore
-
-  liftIO $ void $ schedulePackageUploadersJob workerEnv
-  liftIO $ void $ schedulePackageDeprecationListJob workerEnv
-
+  liftIO $ void $ schedulePackageUploadersJob session.floraEnv.workerEnv
+  liftIO $ void $ schedulePackageDeprecationListJob session.floraEnv.workerEnv
   features <- ask @FeatureEnv
-  liftIO $ void $ scheduleMissingMetadataJobs workerEnv (isJust features.blobStoreImpl)
-
+  liftIO $ void $ scheduleMissingMetadataJobs session.floraEnv.workerEnv (isJust features.blobStoreImpl)
   pure $ redirect "/admin"

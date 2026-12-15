@@ -73,7 +73,6 @@ getTwoFactorSettingsHandler
   -> FloraM es (Html ())
 getTwoFactorSettingsHandler session = do
   let user = session.user
-  FloraEnv{domain, pool} <- getEnv session
   templateEnv' <- templateFromSession session defaultTemplateEnv
   let templateEnv =
         templateEnv'
@@ -82,8 +81,8 @@ getTwoFactorSettingsHandler session = do
   case user.totpKey of
     Nothing -> do
       userKey <- liftIO HMAC.newAuthenticationKey
-      withReadWritePool pool $ Update.setupTOTP user.userId userKey
-      let uri = TwoFactor.uriFromKey domain user.email userKey
+      withReadWritePool session.floraEnv.pool $ Update.setupTOTP user.userId userKey
+      let uri = TwoFactor.uriFromKey session.floraEnv.domain user.email userKey
       let qrCode =
             QRCode.generateQRCode uri
               & Text.decodeUtf8
@@ -95,7 +94,7 @@ getTwoFactorSettingsHandler session = do
       if user.totpEnabled
         then render templateEnv Settings.twoFactorSettingsRemove
         else do
-          let uri = TwoFactor.uriFromKey domain user.email userKey
+          let uri = TwoFactor.uriFromKey session.floraEnv.domain user.email userKey
           let qrCode =
                 QRCode.generateQRCode uri
                   & Text.decodeUtf8

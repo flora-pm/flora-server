@@ -10,7 +10,6 @@ module FloraWeb.Common.Auth
 where
 
 import Control.Monad.Except qualified as T
-import Data.Function ((&))
 import Data.Kind (Type)
 import Data.List qualified as List
 import Data.Pool
@@ -26,6 +25,7 @@ import Effectful.Log qualified as Log
 import Log
 import Network.HTTP.Types (hCookie)
 import Network.Wai
+import Optics.Core
 import RequireCallStack
 import Servant.Server
 import Servant.Server.Experimental.Auth (AuthHandler, mkAuthHandler)
@@ -38,7 +38,6 @@ import Flora.Model.User.Query
 import Flora.Monad
 import FloraWeb.Common.Auth.Types
 import FloraWeb.Session
-import FloraWeb.Types
 
 type OptionalAuthContext = AuthHandler Request (Session (Maybe User))
 type StrictAuthContext = AuthHandler Request (Session User)
@@ -85,8 +84,7 @@ requireUserHandler floraEnv req = do
     case mUserInfo of
       Nothing -> throwError $ err401{errBody = "Log-in first"}
       Just (user, userSession) -> pure (user, userSession.persistentSessionId)
-  webEnvStore <- liftIO $ newWebEnvStore (WebEnv floraEnv)
-  pure $ Session sessionId user webEnvStore requestID
+  pure $ Session sessionId user floraEnv requestID
 
 handler
   :: (Error ServerError :> es, IOE :> es)
@@ -105,8 +103,13 @@ handler floraEnv req = do
         nSessionId <- liftIO newPersistentSessionId
         pure (Nothing, nSessionId)
       Just (user, userSession) -> pure (Just user, userSession.persistentSessionId)
-  webEnvStore <- liftIO $ newWebEnvStore (WebEnv $ floraEnv{theme = theme})
-  pure $ Session sessionId user webEnvStore requestID
+  pure $
+    Session
+      { sessionId
+      , user
+      , floraEnv = floraEnv & #theme .~ theme
+      , requestID
+      }
 
 requireAdminHandler
   :: (Error ServerError :> es, IOE :> es)
@@ -125,8 +128,7 @@ requireAdminHandler floraEnv req = do
         if user.userFlags.isAdmin
           then pure (user, userSession.persistentSessionId)
           else throwError $ err404{errBody = "Not Found"}
-  webEnvStore <- liftIO $ newWebEnvStore (WebEnv floraEnv)
-  pure $ Session sessionId user webEnvStore requestID
+  pure $ Session sessionId user floraEnv requestID
 
 getCookieHeader :: Request -> Text
 getCookieHeader req =
