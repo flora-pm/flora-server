@@ -8,6 +8,7 @@ import Servant.API (toUrlPiece)
 
 import Data.Positive
 import Flora.Domain.Search (SearchAction (..))
+import FloraWeb.Common.Pagination
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
 import FloraWeb.Links qualified as Links
@@ -22,11 +23,11 @@ paginationNav
   -- ^ Search term
   -> FloraHTML
 paginationNav totalResults currentPage searchAction = do
-  let (totalPages :: Word) = (totalResults `div` 30) + 1
+  let lastPage = totalPages totalResults
   let disablePreviousButton = currentPage == 1
-  let disableNextButton = currentPage.unPositive == totalPages
+  let disableNextButton = currentPage.unPositive == lastPage
   nav_ [class_ "pagination", ariaLabel_ "Pagination"] $ do
-    when (currentPage.unPositive < totalPages) $
+    when (currentPage.unPositive < lastPage) $
       a_
         [ class_ "pagination-more btn btn--big"
         , href_ (mkURL searchAction (currentPage + 1) <> "#content")

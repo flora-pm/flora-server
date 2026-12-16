@@ -22,13 +22,18 @@ data PaginationSpec = PaginationSpec
   }
   deriving stock (Eq, Ord, Show)
 
+defaultPageSize :: Word
+defaultPageSize = 30
+
 fromPage :: Positive Word -> (Word, Word)
 fromPage pageNumber =
-  let
-    limit = positiveVal @30
-    offset = 30 * pageNumber.unPositive - 30
-   in
-    (offset, limit.unPositive)
+  let offset = defaultPageSize * pageNumber.unPositive - defaultPageSize
+   in (offset, defaultPageSize)
+
+totalPages :: Word -> Word
+totalPages totalResults =
+  let (fullPages, remainder) = totalResults `divMod` defaultPageSize
+   in max 1 (fullPages + min 1 remainder)
 
 data PaginationParameters (settings :: PageSize)
 
