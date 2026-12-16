@@ -32,16 +32,9 @@ ariaLabelledby_ = makeAttributes "aria-labelledby"
 ariaHidden :: Text -> Attributes
 ariaHidden = makeAttributes "aria-hidden"
 
--- Prefer these ones as they are integrated with AlpineJS
-ariaControls_ :: Text -> Attributes
-ariaControls_ = makeAttributes "aria-controls"
-
 -- | @datalist@ element
 dataText_ :: Text -> Attributes
 dataText_ = makeAttributes "data-text"
-
-color_ :: Text -> Attributes
-color_ = makeAttributes "color"
 
 xData_ :: Text -> Attributes
 xData_ = makeAttributes "x-data"
@@ -54,11 +47,6 @@ xOn_
   -> Text
   -> Attributes
 xOn_ event = makeAttributes ("x-on:" <> event)
-
--- | x-show
--- Toggle the visibility of an element
-xShow_ :: Text -> Attributes
-xShow_ = makeAttributes "x-show"
 
 -- | x-text
 -- Set the text content of an element to the result of a given expression.
@@ -78,16 +66,6 @@ xBind_
   -> Text
   -> Attributes
 xBind_ attr = makeAttributes ("x-bind:" <> attr)
-
--- | x-ref
--- Target DOM elements directly
-xRef_ :: Text -> Attributes
-xRef_ = makeAttributes "x-ref"
-
--- | x-init
--- Run code when an element is initialized by Alpine
-xInit_ :: Text -> Attributes
-xInit_ = makeAttributes "x-init"
 
 -- | x-model
 -- Synchronize a piece of data with an input element

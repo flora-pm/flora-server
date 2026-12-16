@@ -3,21 +3,16 @@
 
 module Flora.Model.Package.Query
   ( countPackages
-  , countPackagesByName
-  , countPackagesInNamespace
   , getAllPackageDependents
   , getAllPackageDependentsWithLatestVersion
-  , getAllPackages
   , getAllRequirements
   , getComponent
-  , getComponentById
   , getNonDeprecatedPackages
   , getNumberOfPackageDependents
   , getNumberOfPackageRequirements
   , getPackageByNamespaceAndName
   , getPackageCategories
   , getPackageDependents
-  , getPackagesByNamespace
   , getPackagesFromCategoryWithLatestVersion
   , getRequirements
   , listAllPackages
@@ -29,7 +24,6 @@ module Flora.Model.Package.Query
   , getTransitiveDependencies
   , getPackageById
   , getLatestPackages
-  , getUploaders
   , getPackagesWithoutMaintainersInformation
   ) where
 
@@ -69,14 +63,8 @@ withTotalCount rows =
   , Vector.fromList [x | (x :. _) <- rows]
   )
 
-getAllPackages :: (IOE :> es, ReadDB :> es) => Eff es (Vector Package)
-getAllPackages = Vector.fromList <$> query_ (_select @Package)
-
 getPackageById :: (IOE :> es, ReadDB :> es) => PackageId -> Eff es (Maybe Package)
 getPackageById packageId = queryOne (_selectWhere @Package [primaryKey @Package]) (Only packageId)
-
-getPackagesByNamespace :: (IOE :> es, ReadDB :> es) => Namespace -> Eff es (Vector Package)
-getPackagesByNamespace namespace = Vector.fromList <$> query (_selectWhere @Package [[field| namespace |]]) (Only namespace)
 
 getPackageByNamespaceAndName :: (IOE :> es, ReadDB :> es) => Namespace -> PackageName -> Eff es (Maybe Package)
 getPackageByNamespaceAndName namespace name =
@@ -173,9 +161,6 @@ ORDER BY lv.name ASC, lv.namespace ASC
 OFFSET ?
 LIMIT ?
     |]
-
-getComponentById :: (IOE :> es, ReadDB :> es) => ComponentId -> Eff es (Maybe PackageComponent)
-getComponentById componentId = queryOne (_selectWhere @PackageComponent [primaryKey @PackageComponent]) (Only componentId)
 
 getComponent :: (IOE :> es, ReadDB :> es) => ReleaseId -> Text -> ComponentType -> Eff es (Maybe PackageComponent)
 getComponent releaseId name componentType =
@@ -573,26 +558,6 @@ countPackages =
     WHERE status = 'fully-imported'
     |]
 
-countPackagesByName :: (IOE :> es, ReadDB :> es) => Text -> Eff es Word
-countPackagesByName searchString =
-  queryCount
-    [sql|
-        SELECT DISTINCT COUNT(*)
-        FROM latest_versions as lv
-        WHERE ? <% lv.name
-      |]
-    (Only searchString)
-
-countPackagesInNamespace :: (IOE :> es, ReadDB :> es) => Namespace -> Eff es Word
-countPackagesInNamespace namespace =
-  queryCount
-    [sql|
-        SELECT DISTINCT COUNT(*)
-        FROM latest_versions as lv
-        WHERE lv."namespace" = ?
-      |]
-    (Only namespace)
-
 getTransitiveDependencies
   :: (IOE :> es, Log :> es, ReadDB :> es)
   => ComponentId
@@ -692,23 +657,6 @@ getLatestPackages = Vector.fromList <$> query sqlQuery ()
                             WHERE package_id = p0.package_id)
         ORDER BY p0.created_at DESC
         LIMIT 6
-      |]
-
-getUploaders
-  :: (IOE :> es, ReadDB :> es)
-  => PackageId
-  -> FloraM es (Vector Text)
-getUploaders packageId =
-  Vector.fromList . fmap fromOnly <$> query sqlQuery (Only packageId)
-  where
-    sqlQuery =
-      [sql|
-        SELECT p1.username
-        FROM releases AS r0
-             INNER JOIN package_uploaders AS p1 ON p1.package_uploader_id = r0.uploader_id
-             INNER JOIN packages AS p2 ON p2.package_id = r0.package_id
-        WHERE p2.package_id = ?
-        GROUP BY p1.package_uploader_id
       |]
 
 getPackagesWithoutMaintainersInformation

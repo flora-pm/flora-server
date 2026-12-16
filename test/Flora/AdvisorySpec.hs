@@ -237,7 +237,7 @@ testSetAffectedVersionRangesDeduplicates = do
   range1' <- mkRange -- same natural key, fresh id: the ON CONFLICT DO NOTHING arm
   withReadWritePool pool (Update.setAffectedVersionRanges affectedPackageId [range1, range1'])
 
-  count <-
+  count :: Int <-
     withReadOnlyPool
       pool
       ( queryCount

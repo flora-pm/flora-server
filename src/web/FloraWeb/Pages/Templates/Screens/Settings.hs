@@ -26,22 +26,6 @@ logOff =
     let btnClasses = "font-bold inline-flex items-center py-3 mx-4 text-white dark:text-gray-100 "
     button_ [type_ "submit", class_ btnClasses] "Sign out"
 
-profileSettings :: User -> FloraHTML
-profileSettings _user = do
-  div_ [class_ "container"] $ do
-    div_ [class_ "divider"] $ do
-      div_ [class_ "page-title"] $ do
-        h1_ "Profile settings"
-  section_ [] $ do
-    form_ [] $ do
-      h6_ [] "User information"
-      div_ $ do
-        label_ [for_ "email"] "Email address"
-        input_ [type_ "text", name_ "email", id_ "email", required_ "", class_ "form-input"]
-      div_ $
-        button_ [type_ "submit", class_ ""] "Update profile"
-      hr_ [class_ "settings_separator"]
-
 securitySettings :: FloraHTML
 securitySettings = do
   div_ [class_ "container"] $ do

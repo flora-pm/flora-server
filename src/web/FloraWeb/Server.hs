@@ -131,20 +131,6 @@ shutdownFlora env =
   liftIO $
     Pool.destroyAllResources env.pool
 
-logException
-  :: DeploymentEnv
-  -> Logger
-  -> Safe.SomeException
-  -> IO ()
-logException floraEnv logger exception =
-  runEff
-    . runTime
-    . Log.runLog
-      ("flora-server-" <> display floraEnv)
-      logger
-      defaultLogLevel
-    $ Log.logAttention "Jobs runner crashed " (show exception)
-
 runServer
   :: ( Concurrent :> es
      , IOE :> es
@@ -164,8 +150,6 @@ runServer appLogger floraEnv = do
         if floraEnv.mltp.prometheusEnabled
           then WaiMetrics.prometheus WaiMetrics.def
           else id
-  let webEnv = WebEnv floraEnv
-  webEnvStore <- liftIO $ newWebEnvStore webEnv
   reloadChannel <- liftIO newBroadcastTChanIO
   when (floraEnv.environment == Development) $
     void $
@@ -178,7 +162,7 @@ runServer appLogger floraEnv = do
   let connectionInfo = floraEnv.config.connectionInfo
   arbiterEnv <- ArbSimple.createSimpleEnv (Proxy @JobQueues) (toConnString connectionInfo) "public"
   arbiterConfig <- liftIO $ ArbS.createArbiterServer (ArbSimple.runSimpleDb arbiterEnv)
-  let server = mkServer arbiterConfig appLogger webEnvStore floraEnv reloadChannel
+  let server = mkServer arbiterConfig appLogger floraEnv reloadChannel
   let warpSettings =
         setPort (fromIntegral floraEnv.httpPort) $
           setOnException
@@ -213,15 +197,14 @@ mkServer
   :: RequireCallStack
   => AdminArbiterConfig
   -> Logger
-  -> WebEnvStore
   -> FloraEnv
   -> TChan ()
   -> EffWai.Application ServerEffects
-mkServer arbiterConfig logger webEnvStore floraEnv reloadChannel =
+mkServer arbiterConfig logger floraEnv reloadChannel =
   EffServant.serveWithContextT
     (Proxy @ServerRoutes)
     (genAuthServerContext logger floraEnv)
-    (naturalTransform floraEnv webEnvStore)
+    (naturalTransform floraEnv)
     (floraServer arbiterConfig floraEnv.environment reloadChannel)
 
 floraServer
@@ -244,10 +227,9 @@ floraServer arbiterConfig environment reloadChannel =
 naturalTransform
   :: RequireCallStack
   => FloraEnv
-  -> WebEnvStore
   -> FloraEff a
   -> EffServant.Handler ServerEffects a
-naturalTransform floraEnv _webEnvStore app =
+naturalTransform floraEnv app =
   app
     & runTime
     & runReader floraEnv.features

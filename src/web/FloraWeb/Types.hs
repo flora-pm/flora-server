@@ -5,18 +5,12 @@ module FloraWeb.Types
   , FloraEff
   , RouteEffects
   , ServerEffects
-  , WebEnvStore
   , WebEnv (..)
-  , newWebEnvStore
-  , fetchFloraEnv
-  , modifyWebEnv
-  , getWebEnv
   )
 where
 
 import Arbiter.Servant qualified as ArbS
 import Arbiter.Simple (SimpleDb)
-import Control.Concurrent.MVar
 import Control.Monad.IO.Class
 import Control.Monad.Time (MonadTime (..))
 import Effectful
@@ -34,8 +28,6 @@ import Flora.Environment.Domain (DomainEnv)
 import Flora.Environment.Env
 import Flora.Model.BlobStore.API
 import Flora.Model.Job (JobQueues)
-
-newtype WebEnvStore = WebEnvStore (MVar WebEnv)
 
 type AdminArbiterConfig = ArbS.ArbiterServerConfig (SimpleDb JobQueues IO) JobQueues
 
@@ -61,19 +53,6 @@ data WebEnv = WebEnv
   { floraEnv :: FloraEnv
   }
   deriving stock (Generic)
-
-fetchFloraEnv :: WebEnvStore -> IO FloraEnv
-fetchFloraEnv (WebEnvStore mvar) =
-  readMVar mvar >>= \webEnv -> pure webEnv.floraEnv
-
-getWebEnv :: WebEnvStore -> IO WebEnv
-getWebEnv (WebEnvStore mvar) = readMVar mvar
-
-modifyWebEnv :: WebEnvStore -> (WebEnv -> IO WebEnv) -> IO ()
-modifyWebEnv (WebEnvStore mvar) fun = modifyMVar_ mvar fun
-
-newWebEnvStore :: WebEnv -> IO WebEnvStore
-newWebEnvStore webEnv = liftIO $ WebEnvStore <$> newMVar webEnv
 
 instance MonadTime Handler where
   currentTime = liftIO currentTime

@@ -1,6 +1,5 @@
 module FloraWeb.Components.PackageListItem
-  ( packageListItem
-  , packageWithExecutableListItem
+  ( packageWithExecutableListItem
   , requirementListItem
   )
 where
@@ -10,62 +9,20 @@ import Data.Map qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Display (display)
-import Data.Time (UTCTime, defaultTimeLocale)
-import Data.Time qualified as Time
+import Data.Time (UTCTime)
 import Data.Vector (Vector)
 import Data.Vector qualified as Vector
-import Distribution.SPDX.License qualified as SPDX
 import Distribution.Text (simpleParse)
-import Distribution.Types.Version (Version)
 import Lucid
 
 import Flora.Model.Component.Types (CanonicalComponent (..), ComponentType (..))
-import Flora.Model.Package.Types (ElemRating (..), Namespace, PackageInfoWithExecutables (..), PackageName (..))
+import Flora.Model.Package.Types (ElemRating (..), PackageInfoWithExecutables (..))
 import Flora.Model.Requirement (ComponentDependencies, DependencyInfo (..))
 import FloraWeb.Components.Icons qualified as Icon
 import FloraWeb.Components.PackageCard (PackageCardProps (..), packageCard)
-import FloraWeb.Components.Utils
 import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates (FloraHTML)
 import Lucid.Orphans ()
-
-packageListItem
-  :: ( Namespace
-     , PackageName
-     , Text
-     , Version
-     , SPDX.License
-     , Maybe UTCTime
-     , Maybe UTCTime
-     )
-  -> FloraHTML
-packageListItem (namespace, packageName, synopsis, version, license, mUploadedAt, mRevisedAt) = do
-  let href = href_ ("/packages/" <> display namespace <> "/" <> display packageName)
-  li_ [class_ "package-list-item"] $
-    a_ [href, class_ ""] $ do
-      h4_ [class_ "package-list-item__name"]
-        $ strong_ [class_ ""] . toHtml
-        $ display namespace <> "/" <> display packageName
-      p_ [class_ "package-list-item__synopsis"] $ toHtml synopsis
-      div_ [class_ "package-list-item__metadata"] $ do
-        span_ [class_ "package-list-item__license"] $ do
-          Icon.license
-          toHtml license
-        span_ [class_ "package-list-item__version"] $ "v" <> toHtml version
-        case mUploadedAt of
-          Nothing -> ""
-          Just ts ->
-            span_ [] $ do
-              toHtml $ Time.formatTime defaultTimeLocale "%a, %_d %b %Y" ts
-              case mRevisedAt of
-                Nothing -> ""
-                Just revisionDate ->
-                  span_
-                    [ dataText_
-                        ("Revised on " <> display (Time.formatTime defaultTimeLocale "%a, %_d %b %Y, %R %EZ" revisionDate))
-                    , class_ "revised-date"
-                    ]
-                    Icon.pen
 
 packageWithExecutableListItem :: PackageInfoWithExecutables -> FloraHTML
 packageWithExecutableListItem PackageInfoWithExecutables{namespace, name, synopsis, version, license, executables} = do

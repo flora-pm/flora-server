@@ -3,8 +3,6 @@ module FloraWeb.Components.PaginationNav where
 import Control.Monad (when)
 import Data.Function
 import Data.Text (Text)
-import Data.Vector (Vector)
-import Data.Vector qualified as Vector
 import Lucid (a_, class_, href_, nav_)
 import Servant.API (toUrlPiece)
 
@@ -64,14 +62,3 @@ mkURL (SearchExecutable searchString) pageNumber =
   "/" <> toUrlPiece (Links.packageWithExecutable pageNumber searchString)
 mkURL (SearchInAdvisories searchString) pageNumber =
   "/" <> toUrlPiece (Links.searchInAdvisories pageNumber searchString)
-
-paginate
-  :: Word
-  -- ^ Current page
-  -> Word
-  -- ^ Total pages
-  -> Vector Word
-paginate currentPage totalPages
-  | currentPage <= 2 = Vector.fromList [1 .. 5]
-  | (currentPage + 2) >= totalPages = Vector.fromList [(currentPage - 2) .. totalPages]
-  | otherwise = Vector.fromList [(currentPage - 2) .. (currentPage + 2)]

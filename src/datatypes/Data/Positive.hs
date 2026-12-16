@@ -8,7 +8,6 @@ import Data.Proxy (Proxy (Proxy))
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Database.PostgreSQL.Simple.ToField
-import GHC.Stack (HasCallStack)
 import GHC.TypeLits (ErrorMessage (..), TypeError)
 import GHC.TypeNats (KnownNat, Natural, natVal)
 import Servant (FromHttpApiData (..), ToHttpApiData (..))
@@ -24,9 +23,6 @@ toPositive :: (Num a, Ord a, Show a) => a -> Either Text (Positive a)
 toPositive a
   | a > 0 = Right $ PositiveUnsafe a
   | otherwise = Left $ "Non-positive value: " <> Text.pack (show a)
-
-unsafeToPositive :: (HasCallStack, Num a, Ord a, Show a) => a -> Positive a
-unsafeToPositive = either (error . Text.unpack) id . toPositive
 
 type family IsNotZero (k :: Natural) :: Constraint where
   IsNotZero 0 = TypeError ('Text "0 is now allowed here")
