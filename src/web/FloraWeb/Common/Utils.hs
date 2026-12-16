@@ -1,18 +1,14 @@
 module FloraWeb.Common.Utils where
 
-import Control.Monad.Except qualified as T
 import Data.Kind (Type)
 import Data.Text (Text)
 import Effectful
   ( Eff
   , Effect
-  , IOE
-  , MonadIO (liftIO)
-  , runEff
   , type (:>)
   )
 import Effectful.Dispatch.Static (unsafeEff_)
-import Effectful.Error.Static (Error, runErrorNoCallStack, throwError)
+import Effectful.Error.Static (Error, throwError)
 import Servant (Handler, Header, Headers, NoContent (..), ServerError, addHeader, runHandler)
 
 import FloraWeb.Common.Auth.Types (SessionCookie)
@@ -32,12 +28,3 @@ handlerToEff
 handlerToEff handler = do
   v <- unsafeEff_ $ Servant.runHandler handler
   either throwError pure v
-
-effToHandler
-  :: forall (a :: Type)
-   . ()
-  => Eff '[Error ServerError, IOE] a
-  -> Handler a
-effToHandler computation = do
-  v <- liftIO . runEff . runErrorNoCallStack @ServerError $ computation
-  either T.throwError pure v

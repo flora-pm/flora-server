@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE QuasiQuotes #-}
 
-module Advisories.Model.Affected.Query where
+module Advisories.Model.Affected.Query (getAffectedPackagesByAdvisoryId, getAdvisoryPreviewsByPackageId, searchInAdvisories, countAdvisorySearchResults) where
 
 import Data.Text (Text)
 import Data.Vector (Vector)
@@ -11,7 +11,6 @@ import Database.PostgreSQL.Entity.Types (field)
 import Database.PostgreSQL.Simple (Only (..), Query)
 import Database.PostgreSQL.Simple.SqlQQ
 import Effectful
-import Security.Advisories.Core.HsecId
 
 import Advisories.HsecId.Orphans ()
 import Advisories.Model.Advisory.Types
@@ -19,26 +18,12 @@ import Advisories.Model.Affected.Types
 import Flora.Database
 import Flora.Model.Package.Types
 
-getAffectedPackageById
-  :: (IOE :> es, ReadDB :> es)
-  => AffectedPackageId
-  -> Eff es (Maybe AffectedPackageDAO)
-getAffectedPackageById affectedPackageId = queryOne (_selectWhere @AffectedPackageDAO [primaryKey @AffectedPackageDAO]) (Only affectedPackageId)
-
 getAffectedPackagesByAdvisoryId
   :: (IOE :> es, ReadDB :> es)
   => AdvisoryId
   -> Eff es (Vector AffectedPackageDAO)
 getAffectedPackagesByAdvisoryId advisoryId =
   Vector.fromList <$> query (_selectWhere @AffectedPackageDAO [[field| advisory_id |]]) (Only advisoryId)
-
-getAffectedPackagesByHsecId
-  :: (IOE :> es, ReadDB :> es)
-  => HsecId
-  -> Eff es (Vector AffectedPackageDAO)
-getAffectedPackagesByHsecId hsecId =
-  Vector.fromList
-    <$> query (_joinSelectOneByField @AffectedPackageDAO @AdvisoryDAO [field| advisory_id |] [field| hsec_id |]) (Only hsecId)
 
 getAdvisoryPreviewsByPackageId :: (IOE :> es, ReadDB :> es) => PackageId -> Eff es (Vector PackageAdvisoryPreview)
 getAdvisoryPreviewsByPackageId packageId =

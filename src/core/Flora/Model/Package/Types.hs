@@ -86,9 +86,6 @@ instance FromHttpApiData PackageName where
       Nothing -> Left "Could not parse package name"
       Just a -> Right a
 
-extractPackageNameText :: PackageName -> Text
-extractPackageNameText (PackageName text) = text
-
 parsePackageName :: Text -> Maybe PackageName
 parsePackageName txt =
   if matches "^[[:digit:]]*[[:alpha:]][[:alnum:]]*(-[[:digit:]]*[[:alpha:]][[:alnum:]]*)*$" txt

@@ -1,6 +1,14 @@
 {-# LANGUAGE OverloadedLists #-}
 
-module Flora.Model.PersistentSession where
+module Flora.Model.PersistentSession
+  ( PersistentSessionId (..)
+  , PersistentSession (..)
+  , newPersistentSessionId
+  , newPersistentSession
+  , persistSession
+  , deleteSession
+  , getPersistentSession
+  ) where
 
 import Control.DeepSeq
 import Control.Monad
@@ -83,6 +91,3 @@ deleteSession sessionId = void $ execute (_delete @PersistentSession) (Only sess
 
 getPersistentSession :: (IOE :> es, ReadDB :> es) => PersistentSessionId -> FloraM es (Maybe PersistentSession)
 getPersistentSession sessionId = queryOne (_selectWhere @PersistentSession [primaryKey @PersistentSession]) (Only sessionId)
-
-lookup :: Text -> SessionData -> Maybe Text
-lookup key (SessionData sdMap) = Map.lookup key sdMap

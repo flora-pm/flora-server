@@ -2,8 +2,7 @@
 {-# LANGUAGE QuasiQuotes #-}
 
 module Flora.Model.Category.Query
-  ( getCategoryById
-  , getCategoryBySlug
+  ( getCategoryBySlug
   , getPackagesFromCategorySlug
   , getAllCategories
   ) where
@@ -21,9 +20,6 @@ import Effectful
 import Flora.Database
 import Flora.Model.Category.Types
 import Flora.Model.Package.Types
-
-getCategoryById :: (IOE :> es, ReadDB :> es) => CategoryId -> Eff es (Maybe Category)
-getCategoryById categoryId = queryOne (_selectWhere @Category [primaryKey @Category]) (Only categoryId)
 
 getCategoryBySlug :: (IOE :> es, ReadDB :> es) => Text -> Eff es (Maybe Category)
 getCategoryBySlug slug = queryOne (_selectWhere @Category [[field| slug |]]) (Only slug)

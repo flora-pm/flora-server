@@ -73,14 +73,6 @@ packageVersionChangelog namespace packageName version =
       /: packageName
       /: version
 
-packageChangelog :: Namespace -> PackageName -> Link
-packageChangelog namespace packageName =
-  links
-    // (.packages)
-    // (.showChangelog)
-      /: namespace
-      /: packageName
-
 packageIndexLink :: Positive Word -> Link
 packageIndexLink pageNumber =
   links

@@ -13,10 +13,6 @@ import Flora.Database
 import Flora.Model.Category.Types
 import Flora.Model.Package.Types
 
-insertCategory :: WriteDB :> es => Category -> Eff es ()
-insertCategory category = do
-  void $ execute insertCategoryQuery category
-
 bulkInsertCategories :: WriteDB :> es => [Category] -> Eff es ()
 bulkInsertCategories categories =
   void $ executeMany insertCategoryQuery categories

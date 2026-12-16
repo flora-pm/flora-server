@@ -71,7 +71,6 @@ data Options = Options
 data Command
   = Provision ProvisionTarget
   | CreateUser UserCreationOptions
-  | GenDesignSystemComponents
   | ImportIndex FilePath Text
   | ProvisionRepository Text Text Text
   | ImportPackageTarball PackageName Version FilePath
@@ -182,9 +181,6 @@ parseCreateUser =
             <*> switch (long "admin" <> help "The user has administrator privileges")
             <*> switch (long "can-login" <> help "The user can log in")
         )
-
-parseGenDesignSystem :: Parser Command
-parseGenDesignSystem = pure GenDesignSystemComponents
 
 parseImportIndex :: Parser Command
 parseImportIndex =
