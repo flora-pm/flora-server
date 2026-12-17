@@ -51,9 +51,9 @@ getPackageTarball versionedPackage =
     // (.getTarball)
       /: VersionedTarball versionedPackage
 
-getPackageReadme :: VersionedPackage -> ClientM ImportedDocument
-getPackageReadme versionedPackage =
-  fmap classifyTextResponse $
+getPackageReadme :: Maybe Text -> VersionedPackage -> ClientM ImportedDocument
+getPackageReadme path versionedPackage =
+  fmap (classifyTextResponse path) $
     hackageClient
       // (.withPackage)
         /: versionedPackage
@@ -66,19 +66,22 @@ getPackageUploadTime packageName =
       /: packageName
     // (.getUploadTime)
 
-getPackageChangelog :: VersionedPackage -> ClientM ImportedDocument
-getPackageChangelog versionedPackage =
-  fmap classifyTextResponse $
+getPackageChangelog :: Maybe Text -> VersionedPackage -> ClientM ImportedDocument
+getPackageChangelog path versionedPackage =
+  fmap (classifyTextResponse path) $
     hackageClient
       // (.withPackage)
         /: versionedPackage
       // (.getChangelog)
 
-classifyTextResponse :: HackageTextResponse -> ImportedDocument
-classifyTextResponse response
+classifyTextResponse :: Maybe Text -> HackageTextResponse -> ImportedDocument
+classifyTextResponse path response
   | isHtmlResponse response = RenderedHtml body
-  | otherwise = MarkdownSource body
+  | maybe True isMarkdown path = MarkdownSource body
+  | otherwise = PlainTextSource body
   where
+    isMarkdown :: Text -> Bool
+    isMarkdown name = ".md" `isSuffixOf` toLower name || ".markdown" `isSuffixOf` toLower name
     body = getResponse response
 
 getDeprecatedPackages :: ClientM (Vector DeprecatedPackage')

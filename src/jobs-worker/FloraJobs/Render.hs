@@ -23,6 +23,7 @@ import Flora.Domain.Import.Types
 
 data ImportedDocument
   = MarkdownSource Text
+  | PlainTextSource Text
   | RenderedHtml Text
   deriving stock (Eq, Show)
 
@@ -33,6 +34,7 @@ renderImportedDocument
   -> Eff es Text
 renderImportedDocument name = \case
   MarkdownSource bodyText -> renderMarkdown name bodyText
+  PlainTextSource bodyText -> renderPlainText bodyText
   RenderedHtml bodyText -> renderHtml bodyText
 
 renderMarkdown :: (Error ImportError :> es, Typeable es) => String -> Text -> Eff es Text
@@ -65,6 +67,9 @@ renderMarkdown name bodyText = do
           & Builder.toList
           & Pandoc nullMeta
           & writeSanitised
+
+renderPlainText :: Error ImportError :> es => Text -> Eff es Text
+renderPlainText bodyText = writeSanitised (Pandoc nullMeta [CodeBlock nullAttr bodyText])
 
 renderHtml :: Error ImportError :> es => Text -> Eff es Text
 renderHtml bodyText = liftPandoc (readHtml def bodyText) >>= writeSanitised

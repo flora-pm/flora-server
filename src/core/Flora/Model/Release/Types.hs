@@ -85,6 +85,8 @@ data Release = Release
   , revisedAt :: Maybe UTCTime
   , buildType :: BuildType
   , uploaderId :: Maybe PackageUploaderId
+  , readmePath :: Maybe Text
+  , changelogPath :: Maybe Text
   }
   deriving stock (Eq, Generic, Show)
   deriving anyclass (FromRow, NFData, ToRow)

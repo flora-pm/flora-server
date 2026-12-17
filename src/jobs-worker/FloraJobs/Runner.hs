@@ -80,7 +80,9 @@ fetchChangeLog ChangelogJobPayload{packageName, packageVersion, releaseId} =
   localDomain "fetch-changelog" $ do
     FloraJobsEnv{pool} <- Reader.ask
     let requestPayload = VersionedPackage packageName packageVersion
-    result <- Hackage.request $ Hackage.getPackageChangelog requestPayload
+    mRelease <- withReadOnlyPool pool $ Query.getReleaseById releaseId
+    let changelogPath = mRelease >>= (.changelogPath)
+    result <- Hackage.request $ Hackage.getPackageChangelog changelogPath requestPayload
     case result of
       Left e -> handleClientError e
       Right document -> do
@@ -104,7 +106,9 @@ makeReadme ReadmeJobPayload{mpPackage, mpReleaseId, mpVersion} =
   localDomain "fetch-readme" $ do
     FloraJobsEnv{pool} <- Reader.ask
     let payload = VersionedPackage mpPackage mpVersion
-    result <- Hackage.request $ Hackage.getPackageReadme payload
+    mRelease <- withReadOnlyPool pool $ Query.getReleaseById mpReleaseId
+    let readmePath = mRelease >>= (.readmePath)
+    result <- Hackage.request $ Hackage.getPackageReadme readmePath payload
     case result of
       Left e -> handleClientError e
       Right document -> do

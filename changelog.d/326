@@ -1,0 +1,6 @@
+synopsis: Convert READMEs and changelogs according to their file format
+issues: #326
+prs: #1405
+description: {
+  The README and changelog of a release are converted as Markdown only when the file name in the cabal file ends with `.md` or `.markdown`. Other files, such as `.txt`, are shown as plain text.
+}

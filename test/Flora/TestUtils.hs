@@ -625,6 +625,8 @@ instantiateRelease
     repository <- generateRepository
     revisedAt <- generateRevisedAt
     buildType <- generateBuildType
+    let readmePath = Nothing
+    let changelogPath = Nothing
     let release = Release{..}
     withReadWritePool pool $ Update.insertRelease release
     withReadWritePool pool Update.refreshLatestVersions
