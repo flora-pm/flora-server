@@ -4,11 +4,12 @@ import Lucid
 
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Types (FloraHTML)
 
 mainSearchBar :: FloraHTML
 mainSearchBar =
-  form_ [class_ "wrapper wrapper--small wrapper--nogutter", action_ "/search", method_ "GET"] $ do
+  form_ [class_ "wrapper wrapper--small wrapper--nogutter", action_ (Links.renderLink Links.searchLink), method_ "GET"] $ do
     label_ [for_ "search", class_ "sr-only"] "Search a package"
     div_ [class_ "cluster cluster--nowrap cluster--stretch cluster--tiny flex-grow"] $ do
       input_

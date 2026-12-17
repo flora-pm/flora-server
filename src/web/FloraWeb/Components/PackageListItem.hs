@@ -26,7 +26,7 @@ import Lucid.Orphans ()
 
 packageWithExecutableListItem :: PackageInfoWithExecutables -> FloraHTML
 packageWithExecutableListItem PackageInfoWithExecutables{namespace, name, synopsis, version, license, executables} = do
-  let href = href_ ("/packages/" <> display namespace <> "/" <> display name)
+  let href = href_ (Links.renderLink (Links.packageLink namespace name))
   li_ [class_ "package-list-item"] $
     a_ [href, class_ ""] $ do
       h4_ [class_ "package-list-item__name"]
@@ -87,7 +87,7 @@ componentCategoryName = \case
 componentListItems :: UTCTime -> DependencyInfo -> FloraHTML
 componentListItems now DependencyInfo{namespace, name = packageName, latestSynopsis, requirement, latestLicense} = do
   -- let component_ = p_ [class_ "package-list-item__component"] . toHtml
-  let link = Links.packageResource namespace packageName
+  let link = Links.renderLink (Links.packageLink namespace packageName)
   li_ [] $ do
     packageCard
       now

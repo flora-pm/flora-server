@@ -5,7 +5,6 @@ import Data.Text.Display
 import Data.Vector (Vector)
 import Data.Vector qualified as Vector
 import Lucid
-import Web.HttpApiData
 
 import Flora.Model.Package.Types
 import Flora.Model.PackageGroup.Types
@@ -18,7 +17,7 @@ linkToGroups :: FloraHTML
 linkToGroups =
   a_
     [ class_ "breadcrumb-segment"
-    , href_ "/admin/groups"
+    , href_ (Links.renderLink Links.adminGroupsLink)
     ]
     (toHtml @Text $ "Package Groups")
 
@@ -26,10 +25,10 @@ groupListItem :: PackageGroup -> FloraHTML
 groupListItem PackageGroup{packageGroupId, groupName} =
   tr_ [class_ "package-group divider"] $ do
     td_ [] $
-      a_ [class_ "", href_ ("/admin/groups/" <> toUrlPiece packageGroupId)] $ do
+      a_ [class_ "", href_ (Links.renderLink (Links.adminGroupLink packageGroupId))] $ do
         span_ [class_ ""] (toHtml groupName)
     td_ [class_ "group-table-actions"] $ do
-      form_ [action_ ("/admin/groups/delete/" <> toUrlPiece packageGroupId), method_ "POST"]
+      form_ [action_ (Links.renderLink (Links.adminDeleteGroupLink packageGroupId)), method_ "POST"]
         $ button_
           [class_ "delete-group", ariaLabel_ "Delete"]
         $ i_ [class_ "fa-solid fa-trash"] mempty
@@ -39,10 +38,10 @@ groupPackageListItem packageGroupId packageInfo = do
   let formattedPackageName = display packageInfo.namespace <> "/" <> display packageInfo.name
   tr_ [class_ "package-group divider"] $ do
     td_ [] $
-      a_ [class_ "", href_ ("/" <> Links.renderLink (Links.packageLink packageInfo.namespace packageInfo.name))] $ do
+      a_ [class_ "", href_ (Links.renderLink (Links.packageLink packageInfo.namespace packageInfo.name))] $ do
         span_ [class_ ""] (toHtml @Text formattedPackageName)
     td_ [class_ "group-table-actions"] $ do
-      form_ [action_ ("/admin/groups/" <> toUrlPiece packageGroupId <> "/remove/" <> toUrlPiece packageInfo.packageId), method_ "POST"]
+      form_ [action_ (Links.renderLink (Links.adminRemovePackageFromGroupLink packageGroupId packageInfo.packageId)), method_ "POST"]
         $ button_
           [class_ "delete-group", ariaLabel_ "Delete"]
         $ i_ [class_ "fa-solid fa-trash"] mempty
@@ -62,7 +61,7 @@ packageGroupHeader packageGroup packages = div_ [class_ "divider"] $ do
 
 addPackageToGroupForm :: PackageGroupId -> FloraHTML
 addPackageToGroupForm groupId = do
-  form_ [action_ ("/admin/groups/" <> toUrlPiece groupId <> "/add"), class_ "add-package-to-group-form divider", method_ "POST"] $ do
+  form_ [action_ (Links.renderLink (Links.adminAddPackageToGroupLink groupId)), class_ "add-package-to-group-form divider", method_ "POST"] $ do
     div_ [class_ ""] $ do
       label_ [for_ "namespace"] "Namespace"
       input_

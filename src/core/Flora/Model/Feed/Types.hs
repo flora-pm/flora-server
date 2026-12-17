@@ -27,7 +27,6 @@ import Effectful
 import Effectful.Time (Time)
 import Effectful.Time qualified as Time
 import GHC.Generics
-import Web.HttpApiData (toUrlPiece)
 
 import Flora.Model.Package.Types
 
@@ -68,6 +67,14 @@ deterministicFeedEntryId (PackageId packageId) version =
   FeedEntryId . fromJust . fromByteString . fromStrict . MD5.hash . toStrict $
     toByteString packageId <> structuredEncode version <> "new-release"
 
+releaseFeedPath :: Namespace -> PackageName -> Version -> Text
+releaseFeedPath namespace name version =
+  "/packages/" <> display namespace <> "/" <> display name <> "/" <> display version
+
+changelogFeedPath :: Namespace -> PackageName -> Version -> Text
+changelogFeedPath namespace name version =
+  releaseFeedPath namespace name version <> "/changelog"
+
 newReleaseEntry
   :: Time :> es
   => Either (Text, Word16) Text
@@ -81,8 +88,8 @@ newReleaseEntry instanceInfo package version = do
           Left (hostname, port) -> "http://" <> hostname <> ":" <> display port
   let entryId = deterministicFeedEntryId package.packageId version
   let title = display package.namespace <> "/" <> display package.name <> " v" <> display version
-  let link = toUrlPiece $ floraLink <> "/packages/" <> display package.namespace <> "/" <> display package.name <> "/" <> display version
-  let content = display package.namespace <> "/" <> display package.name <> " v" <> display version <> " has been released. See its changelog at " <> toUrlPiece (floraLink <> "/packages/" <> display package.namespace <> "/" <> display package.name <> "/" <> display version <> "/changelog")
+  let link = floraLink <> releaseFeedPath package.namespace package.name version
+  let content = display package.namespace <> "/" <> display package.name <> " v" <> display version <> " has been released. See its changelog at " <> floraLink <> changelogFeedPath package.namespace package.name version
   now <- Time.currentTime
   pure $
     FeedEntry

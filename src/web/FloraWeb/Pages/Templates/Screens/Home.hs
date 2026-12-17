@@ -18,6 +18,7 @@ import Flora.Model.Package.Types
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.MainSearchBar (mainSearchBar)
 import FloraWeb.Components.PackageCard (PackageCardProps (..), packageCard)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Types
 
 show
@@ -47,7 +48,7 @@ banner packageCount = do
           "Get started"
           span_ [class_ "icon icon--small"] Icons.externalLink
   div_ [class_ "wrapper text-center overlapHalf"] $
-    a_ [class_ "btn btn--big", href_ "/categories"] $ do
+    a_ [class_ "btn btn--big", href_ (Links.renderLink Links.categoriesLink)] $ do
       "Explore Packages"
       Icons.arrowRight
 
@@ -70,7 +71,7 @@ recentUploadsColumn now recentPackages = section_ [class_ "flow"] $ do
   ol_ [class_ "flow", role_ "list", reversed_ ""] $ do
     forM_ recentPackages $ \(namespace, name, synopsis, version, mTimestamp) -> do
       li_ [] $ do
-        let link = "/packages/" <> display namespace <> "/" <> display name <> "/" <> display version
+        let link = Links.renderLink (Links.packageVersionLink namespace name version)
         packageCard
           now
           PackageCardProps
@@ -93,7 +94,7 @@ newPackagesColumn now newPackages = section_ [class_ "flow"] $ do
   ol_ [class_ "flow", role_ "list", reversed_ ""] $ do
     forM_ newPackages $ \(namespace, name, synopsis, version, mTimestamp) -> do
       li_ [] $ do
-        let link = "/packages/" <> display namespace <> "/" <> display name
+        let link = Links.renderLink (Links.packageLink namespace name)
         packageCard
           now
           PackageCardProps

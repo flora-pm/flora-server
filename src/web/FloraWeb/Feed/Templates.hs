@@ -19,12 +19,13 @@ import Flora.Environment.Config
 import Flora.Model.Package.Types
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates
 
 jsHtmxLink :: FloraHTML
 jsHtmxLink = do
   TemplateEnv{assets, environment} <- ask
-  let jsHtmxURL = "/static/" <> assets.jsHtmx.name
+  let jsHtmxURL = Links.staticLink assets.jsHtmx.name
   case environment of
     Production ->
       script_ [src_ jsHtmxURL, type_ "module", defer_ "", integrity_ ("sha256-" <> assets.jsHtmx.hash)] ("" :: Text)
@@ -34,7 +35,7 @@ jsHtmxLink = do
 jsAlpineLink :: FloraHTML
 jsAlpineLink = do
   TemplateEnv{assets, environment} <- ask
-  let jsAlpineURL = "/static/" <> assets.jsAlpine.name
+  let jsAlpineURL = Links.staticLink assets.jsAlpine.name
   case environment of
     Production ->
       script_ [src_ jsAlpineURL, type_ "module", defer_ "", integrity_ ("sha256-" <> assets.jsAlpine.hash)] ("" :: Text)
@@ -48,12 +49,13 @@ showFeedsBuilderPage = do
         case templateEnv.environment of
           Production -> "https://" <> templateEnv.domain
           _ -> "http://" <> templateEnv.domain <> ":" <> display templateEnv.httpPort
+      feedURL = baseURL <> Links.renderLink Links.feedAtomLink
 
   banner
   let alpineData =
         [fmt| {{
           activeFilters: new Array(),
-          urlBase: "{baseURL}/feed/atom.xml?packages[]=",
+          urlBase: "{feedURL}?packages[]=",
           get url() {{ return this.activeFilters.length === 0 ? "" : this.urlBase + this.activeFilters.join('&packages[]=') }}
         }} |]
   div_ [class_ "container container--small", xData_ alpineData] $ do
@@ -92,7 +94,7 @@ packageSelector =
     [ class_ "feed-package-search"
     , type_ "search"
     , placeholder_ "Begin typing…"
-    , hxPost_ "/feed/search"
+    , hxPost_ (Links.renderLink Links.feedSearchLink)
     , hxTrigger_ "input changed delay:100ms, keyup[key=='Enter'], load"
     , hxSwap_ "innerHTML"
     , name_ "search"

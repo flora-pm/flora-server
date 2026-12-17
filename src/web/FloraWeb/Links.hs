@@ -2,7 +2,6 @@ module FloraWeb.Links where
 
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.Text.Display (display)
 import Data.Word
 import Distribution.Version (Version)
 import Servant.API
@@ -12,17 +11,31 @@ import Servant.Links qualified as Links
 import Data.Positive
 import Distribution.Orphans ()
 import Flora.Environment.Env
-import Flora.Model.Package.Types (Namespace (..), PackageName (..))
+import Flora.Model.Package.Types
+import Flora.Model.PackageGroup.Types
+import FloraWeb.Feed.Routes qualified as Feed
 import FloraWeb.Pages.Routes qualified as Pages
-import FloraWeb.Pages.Routes.Packages
-import FloraWeb.Pages.Routes.Search
+import FloraWeb.Pages.Routes.Admin qualified as Admin
+import FloraWeb.Pages.Routes.Admin.Groups qualified as Groups
+import FloraWeb.Pages.Routes.Categories qualified as Categories
+import FloraWeb.Pages.Routes.Packages qualified as Packages
+import FloraWeb.Pages.Routes.Search qualified as Search
+import FloraWeb.Pages.Routes.Sessions qualified as Sessions
+import FloraWeb.Pages.Routes.Settings qualified as Settings
+import FloraWeb.Routes qualified as Routes
 
-links :: Pages.Routes' (Links.AsLink Link)
+links :: Routes.Routes (Links.AsLink Link)
 links = Links.allFieldLinks
+
+pageLinks :: Pages.Routes' (Links.AsLink Link)
+pageLinks = links // (.pages)
 
 renderLink :: Link -> Text
 renderLink l =
-  Text.replace "%40" "@" $ toUrlPiece l
+  "/" <> Text.replace "%40" "@" (toUrlPiece l)
+
+staticLink :: Text -> Text
+staticLink file = renderLink (links // (.assets)) <> "/" <> file
 
 renderAbsoluteLink
   :: DeploymentEnv
@@ -41,7 +54,7 @@ renderAbsoluteLink environment https domain httpPort link =
 
 namespaceLink :: Namespace -> Positive Word -> Link
 namespaceLink namespace pageNumber =
-  links
+  pageLinks
     // (.packages)
     // (.showNamespace)
       /: namespace
@@ -49,7 +62,7 @@ namespaceLink namespace pageNumber =
 
 packageLink :: Namespace -> PackageName -> Link
 packageLink namespace packageName =
-  links
+  pageLinks
     // (.packages)
     // (.showPackage)
       /: namespace
@@ -57,7 +70,7 @@ packageLink namespace packageName =
 
 packageVersionLink :: Namespace -> PackageName -> Version -> Link
 packageVersionLink namespace packageName version =
-  links
+  pageLinks
     // (.packages)
     // (.showVersion)
       /: namespace
@@ -66,7 +79,7 @@ packageVersionLink namespace packageName version =
 
 packageVersionChangelog :: Namespace -> PackageName -> Version -> Link
 packageVersionChangelog namespace packageName version =
-  links
+  pageLinks
     // (.packages)
     // (.showVersionChangelog)
       /: namespace
@@ -75,14 +88,14 @@ packageVersionChangelog namespace packageName version =
 
 packageIndexLink :: Positive Word -> Link
 packageIndexLink pageNumber =
-  links
+  pageLinks
     // (.packages)
     // (.index)
       /: Just pageNumber
 
 packageSearchLink :: Text -> Positive Word -> Link
 packageSearchLink search pageNumber =
-  links
+  pageLinks
     // (.search)
     // (.displaySearch)
       /: Just search
@@ -90,7 +103,7 @@ packageSearchLink search pageNumber =
 
 packageDependencies :: Namespace -> PackageName -> Version -> Link
 packageDependencies namespace packageName version =
-  links
+  pageLinks
     // (.packages)
     // (.showVersionDependencies)
       /: namespace
@@ -104,7 +117,7 @@ packageDependents
   -> Maybe Text
   -> Link
 packageDependents namespace packageName pageNumber search =
-  links
+  pageLinks
     // (.packages)
     // (.showDependents)
       /: namespace
@@ -114,66 +127,115 @@ packageDependents namespace packageName pageNumber search =
 
 packageVersions :: Namespace -> PackageName -> Link
 packageVersions namespace packageName =
-  links
+  pageLinks
     // (.packages)
     // (.listVersions)
       /: namespace
       /: packageName
 
-packageWithExecutable
-  :: Positive Word
-  -> Text
-  -> Link
-packageWithExecutable pageNumber search =
-  links
-    // (.search)
-    // (.displaySearch)
-      /: Just search
-      /: Just pageNumber
-
-searchInAdvisories
-  :: Positive Word
-  -> Text
-  -> Link
-searchInAdvisories pageNumber search =
-  links
-    // (.search)
-    // (.displaySearch)
-      /: Just search
-      /: Just pageNumber
-
 packageSecurity :: Namespace -> PackageName -> Link
 packageSecurity namespace packageName =
-  links
+  pageLinks
     // (.packages)
     // (.showPackageSecurity)
       /: namespace
       /: packageName
 
-namespacePage :: Namespace -> Positive Word -> Text
-namespacePage namespace pageNumber =
-  "/packages/" <> display namespace <> "?page=" <> toUrlPiece pageNumber
+homeLink :: Link
+homeLink = pageLinks // (.home)
 
-packageResource :: Namespace -> PackageName -> Text
-packageResource namespace name = "/packages/" <> display namespace <> "/" <> display name
+aboutLink :: Link
+aboutLink = pageLinks // (.about)
 
-versionResource :: Namespace -> PackageName -> Version -> Text
-versionResource namespace name version =
-  packageResource namespace name
-    <> "/"
-    <> display version
+searchLink :: Link
+searchLink =
+  pageLinks
+    // (.search)
+    // (.displaySearch)
+      /: Nothing
+      /: Nothing
 
-dependentsPage :: Namespace -> PackageName -> Positive Word -> Text
-dependentsPage namespace packageName pageNum =
-  packageResource namespace packageName
-    <> "/dependents?page="
-    <> toUrlPiece pageNum
+categoriesLink :: Link
+categoriesLink = pageLinks // (.categories) // (.index)
 
-dependenciesPage :: Namespace -> PackageName -> Version -> Text
-dependenciesPage namespace packageName version =
-  versionResource namespace packageName version
-    <> "/dependencies"
+categoryLink :: Text -> Link
+categoryLink slug = pageLinks // (.categories) // (.show) /: slug
 
-versionsPage :: Namespace -> PackageName -> Text
-versionsPage namespace packageName =
-  packageResource namespace packageName <> "/versions"
+adminLink :: Link
+adminLink = pageLinks // (.admin) // (.index)
+
+adminFetchMetadataLink :: Link
+adminFetchMetadataLink = pageLinks // (.admin) // (.fetchMetadata)
+
+adminArbiterLink :: Link
+adminArbiterLink = pageLinks // (.admin) // (.arbiterUi)
+
+adminGroupsLink :: Link
+adminGroupsLink = pageLinks // (.admin) // (.groups) // (.index)
+
+adminNewGroupLink :: Link
+adminNewGroupLink = pageLinks // (.admin) // (.groups) // (.addGroup)
+
+adminGroupLink :: PackageGroupId -> Link
+adminGroupLink groupId = pageLinks // (.admin) // (.groups) // (.showGroup) /: groupId
+
+adminDeleteGroupLink :: PackageGroupId -> Link
+adminDeleteGroupLink groupId = pageLinks // (.admin) // (.groups) // (.deleteGroup) /: groupId
+
+adminAddPackageToGroupLink :: PackageGroupId -> Link
+adminAddPackageToGroupLink groupId = pageLinks // (.admin) // (.groups) // (.addPackageToGroup) /: groupId
+
+adminRemovePackageFromGroupLink :: PackageGroupId -> PackageId -> Link
+adminRemovePackageFromGroupLink groupId packageId =
+  pageLinks
+    // (.admin)
+    // (.groups)
+    // (.removePackageFromGroup)
+      /: groupId
+      /: packageId
+
+newSessionLink :: Link
+newSessionLink = pageLinks // (.sessions) // (.new)
+
+createSessionLink :: Link
+createSessionLink = pageLinks // (.sessions) // (.create)
+
+deleteSessionLink :: Link
+deleteSessionLink = pageLinks // (.sessions) // (.delete)
+
+settingsLink :: Link
+settingsLink = pageLinks // (.settings) // (.index)
+
+securitySettingsLink :: Link
+securitySettingsLink = pageLinks // (.settings) // (.getSecuritySettings)
+
+twoFactorSettingsLink :: Link
+twoFactorSettingsLink = pageLinks // (.settings) // (.getTwoFactorSettings)
+
+twoFactorSetupLink :: Link
+twoFactorSetupLink = pageLinks // (.settings) // (.postTwoFactorSetup)
+
+twoFactorDeleteLink :: Link
+twoFactorDeleteLink = pageLinks // (.settings) // (.deleteTwoFactorSetup)
+
+feedAtomLink :: Link
+feedAtomLink = links // (.feed) // (.feed) /: []
+
+feedSearchLink :: Link
+feedSearchLink = links // (.feed) // (.searchPackage)
+
+openSearchLink :: Link
+openSearchLink = links // (.openSearch)
+
+liveReloadLink :: Link
+liveReloadLink = links // (.livereload)
+
+packageTarballLink :: Namespace -> PackageName -> Version -> Text -> Link
+packageTarballLink namespace packageName version tarball =
+  pageLinks
+    // (.packages)
+    // (.getTarball)
+      /: namespace
+      /: packageName
+      /: version
+      /: tarball

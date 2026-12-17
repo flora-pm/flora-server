@@ -22,6 +22,7 @@ import Flora.Monad
 import FloraJobs.Scheduler
 import FloraWeb.Common.Auth
 import FloraWeb.Common.Utils (handlerToEff, redirect)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Admin
 import FloraWeb.Pages.Server.Admin.Groups qualified as Groups
 import FloraWeb.Pages.Templates
@@ -62,4 +63,4 @@ fetchMetadataHandler session = do
   liftIO $ void $ schedulePackageDeprecationListJob session.floraEnv.workerEnv
   features <- ask @FeatureEnv
   liftIO $ void $ scheduleMissingMetadataJobs session.floraEnv.workerEnv (isJust features.blobStoreImpl)
-  pure $ redirect "/admin"
+  pure $ redirect (Links.renderLink Links.adminLink)

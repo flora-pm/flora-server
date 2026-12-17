@@ -21,7 +21,7 @@ import Effectful.FileSystem
 import Effectful.Log
 import Effectful.Log qualified as Log
 import Effectful.Prometheus
-import Effectful.Reader.Static (runReader)
+import Effectful.Reader.Static
 import Effectful.Servant.Server qualified as EffServant
 import Effectful.Time (runTime)
 import Effectful.Wai qualified as EffWai
@@ -58,6 +58,7 @@ import Servant
 import Servant.OpenApi
 import Servant.Server.Generic (AsServerT)
 import System.Info qualified as System
+import Text.XML qualified as XML
 
 import Arbiter.Servant.Orphans ()
 import Flora.Debug.ThreadDump (installThreadDumpHandler, labelCurrentThread)
@@ -82,6 +83,7 @@ import FloraWeb.Common.Auth
 import FloraWeb.Common.OpenSearch
 import FloraWeb.Common.ThreadLabel (labelRequestThread)
 import FloraWeb.Feed.Server qualified as Feed
+import FloraWeb.Links qualified as Links
 import FloraWeb.LiveReload qualified as LiveReload
 import FloraWeb.Pages.Server qualified as Pages
 import FloraWeb.Pages.Templates (defaultTemplateEnv, defaultsToEnv)
@@ -217,12 +219,18 @@ floraServer arbiterConfig environment reloadChannel =
   Routes
     { assets = serveDirectoryWebApp "./static"
     , feed = Feed.server
-    , openSearch = openSearchHandler
+    , openSearch = openSearch
     , pages = const (Pages.server arbiterConfig)
     , api = API.apiServer
     , openApi = pure openApiHandler
     , livereload = LiveReload.liveReloadHandler environment reloadChannel
     }
+  where
+    openSearch :: FloraEff XML.Document
+    openSearch = do
+      env <- ask @FloraEnv
+      let absolute = Links.renderAbsoluteLink env.environment env.https env.domain env.httpPort . Links.renderLink
+      openSearchHandler (absolute Links.homeLink) (absolute Links.searchLink)
 
 naturalTransform
   :: RequireCallStack

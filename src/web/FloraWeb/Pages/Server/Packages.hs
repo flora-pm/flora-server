@@ -310,10 +310,10 @@ showVersionDependentsHandler session packageNamespace packageName version (Just 
           , description = "Dependents of " <> display packageNamespace <> "/" <> display packageName
           , navbarSearchContent = Just $ "depends:" <> display packageNamespace <> "/" <> display packageName <> " "
           }
-  (numberOfDependents, results, numberOfDependencies, numberOfReleases) <-
+  (numberOfDependents, numberOfResults, results, numberOfDependencies, numberOfReleases) <-
     withReadOnlyPool pool $ do
       numberOfDependents <- Query.getNumberOfPackageDependents packageNamespace packageName
-      (_, results) <-
+      (numberOfResults, results) <-
         Query.getAllPackageDependentsWithLatestVersion
           packageNamespace
           packageName
@@ -321,7 +321,7 @@ showVersionDependentsHandler session packageNamespace packageName version (Just 
           mSearch
       numberOfDependencies <- Query.getNumberOfPackageRequirements release.releaseId
       numberOfReleases <- Query.getNumberOfReleases package.packageId
-      pure (numberOfDependents, results, numberOfDependencies, numberOfReleases)
+      pure (numberOfDependents, numberOfResults, results, numberOfDependencies, numberOfReleases)
   now <- Time.currentTime
   isLatestViableRelease <- isLatestRelease package.packageId release.version
 
@@ -333,8 +333,10 @@ showVersionDependentsHandler session packageNamespace packageName version (Just 
       numberOfDependencies
       numberOfDependents
       package
+      numberOfResults
       results
       pageNumber
+      mSearch
       isLatestViableRelease
 
 showDependenciesHandler

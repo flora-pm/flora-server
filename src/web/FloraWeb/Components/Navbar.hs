@@ -7,6 +7,7 @@ import Lucid
 import Flora.Model.User (User (..), UserFlags (..))
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Types
 
 navbar :: FloraHTML
@@ -41,12 +42,12 @@ navbar = do
     [class_ "header"]
     $ do
       div_ [class_ "header-container wrapper"] $ do
-        a_ [class_ "header-logo", href_ "/", ariaLabel_ "Homepage"] $ do
+        a_ [class_ "header-logo", href_ (Links.renderLink Links.homeLink), ariaLabel_ "Homepage"] $ do
           brand
         navbarSearch
         nav_ [class_ "header-nav cluster", ariaLabel_ "Main"] $ do
-          navBarLink' "/about" "About" aboutNav
-          navBarLink' "/categories" "Browse" packagesNav
+          navBarLink' (Links.renderLink Links.aboutLink) "About" aboutNav
+          navBarLink' (Links.renderLink Links.categoriesLink) "Browse" packagesNav
           userMenu
 brand :: FloraHTML
 brand = do
@@ -95,7 +96,7 @@ navbarSearch = do
             case mContent of
               Nothing -> []
               Just content -> [value_ content]
-      form_ [class_ "header-search", action_ "/search", method_ "GET", role_ "search"] $ do
+      form_ [class_ "header-search", action_ (Links.renderLink Links.searchLink), method_ "GET", role_ "search"] $ do
         label_ [for_ "search", class_ "sr-only"] "Search a package"
         div_ [class_ "cluster cluster--nowrap cluster--stretch cluster--tiny flex-grow"] $ do
           input_ $
@@ -120,14 +121,14 @@ navbarSearch = do
 
 adminLink :: Bool -> Maybe User -> FloraHTML
 adminLink active (Just user)
-  | user.userFlags.isAdmin = navBarLink' "/admin" "Admin" active
+  | user.userFlags.isAdmin = navBarLink' (Links.renderLink Links.adminLink) "Admin" active
 adminLink _ _ = ""
 
 settingsLink :: Maybe User -> FloraHTML
 settingsLink Nothing = ""
 settingsLink _ =
   a_
-    [ href_ "/settings/"
+    [ href_ (Links.renderLink Links.settingsLink)
     , class_ "btn btn--invisible btn--uppercase"
     , ariaLabel_ "Settings"
     -- TODO: Add active class and aria-current attribute when it's the current page
