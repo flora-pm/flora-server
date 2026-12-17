@@ -17,7 +17,7 @@ jobs:
 
       - uses: haskell-actions/setup@32491538473d282b03c60123adbd44def9677079 # v2.13.0
         with:
-          ghc-version: '9.10.3'
+          ghc-version: '9.14.2'
 
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y libgoogle-perftools-dev

@@ -1,6 +1,5 @@
 module FloraWeb.Atom where
 
-import Data.Data
 import Data.Function
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe (fromJust, maybeToList)
@@ -23,7 +22,7 @@ import Text.XML
 
 import Flora.Model.Feed.Types
 
-data Atom deriving stock (Typeable)
+data Atom
 
 instance Accept Atom where
   contentTypes _ =
@@ -33,8 +32,10 @@ instance Accept Atom where
 instance MimeRender Atom Atom.Feed where
   mimeRender _ atom =
     let feed = TLE.encodeUtf8 . fromJust . Export.textFeedWith (def{rsXMLDeclaration = False}) $ AtomFeed atom
-     in "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-          <> "<?xml-stylesheet href=\"/static/files/pretty-atom-feed.xsl\" type=\"text/xsl\"?>\n"
+     in """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <?xml-stylesheet href="/static/files/pretty-atom-feed.xsl" type="text/xsl"?>\n
+        """
           <> feed
 
 makeFeed

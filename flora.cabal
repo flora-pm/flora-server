@@ -12,7 +12,7 @@ extra-doc-files:
   CHANGELOG.md
   README.md
 
-tested-with: ghc ==9.10.3
+tested-with: ghc ==9.14.2
 
 source-repository head
   type: git
@@ -28,9 +28,11 @@ common common-extensions
     DuplicateRecordFields
     GADTs
     LambdaCase
+    MultilineStrings
     NoFieldSelectors
     NoStarIsType
     NumericUnderscores
+    OrPatterns
     OverloadedLabels
     OverloadedRecordDot
     OverloadedStrings
@@ -195,7 +197,7 @@ library
     arbiter-core,
     arbiter-simple,
     attoparsec,
-    base ^>=4.20,
+    base ^>=4.22,
     base16-bytestring,
     base64,
     bytestring,
@@ -419,7 +421,7 @@ library flora-web
     arbiter-servant,
     arbiter-servant-ui,
     arbiter-simple,
-    base ^>=4.20,
+    base ^>=4.22,
     base32,
     bytestring,
     Cabal-syntax,

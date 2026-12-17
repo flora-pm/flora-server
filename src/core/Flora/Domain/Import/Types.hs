@@ -35,8 +35,7 @@ importErrorReason :: ImportError -> Text
 importErrorReason = \case
   CabalFileCouldNotBeParsed{} -> "cabal-parse-error"
   CouldNotSelectNamespace{} -> "namespace-not-found"
-  CouldNotFindPackageIndexForRelease{} -> "package-index-not-found"
-  CouldNotFindPackageIndex{} -> "package-index-not-found"
+  (CouldNotFindPackageIndexForRelease{}; CouldNotFindPackageIndex{}) -> "package-index-not-found"
   CouldNotFindPackage{} -> "package-not-found"
   MarkdownRenderingError{} -> "markdown-rendering-error"
   NoImportableComponents{} -> "no-importable-components"
