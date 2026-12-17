@@ -25,6 +25,7 @@ import Flora.Monad
 import Flora.QRCode qualified as QRCode
 import FloraWeb.Common.Auth.TwoFactor qualified as TwoFactor
 import FloraWeb.Common.Utils (redirect)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Settings
 import FloraWeb.Pages.Templates (render)
 import FloraWeb.Pages.Templates.Screens.Settings qualified as Settings
@@ -118,13 +119,13 @@ postTwoFactorSetupHandler session TwoFactorConfirmationForm{code = userCode} = d
   let user = session.user
   templateEnv' <- templateFromSession session defaultTemplateEnv
   case user.totpKey of
-    Nothing -> pure $ TwoFactorSetupNotEnabled "/settings/security/two-factor"
+    Nothing -> pure $ TwoFactorSetupNotEnabled (Links.renderLink Links.twoFactorSettingsLink)
     Just userKey -> do
       validated <- liftIO $ TwoFactor.validateTOTP userKey userCode
       if validated
         then do
           withReadWritePool pool $ Update.confirmTOTP user.userId
-          pure $ TwoFactorSetupSuccess "/settings/security/two-factor"
+          pure $ TwoFactorSetupSuccess (Links.renderLink Links.twoFactorSettingsLink)
         else do
           let templateEnv =
                 templateEnv'
@@ -148,4 +149,4 @@ deleteTwoFactorSetupHandler session = do
   FloraEnv{pool} <- Reader.ask
   let user = session.user
   withReadWritePool pool $ Update.unSetTOTP user.userId
-  pure $ redirect "/settings/security"
+  pure $ redirect (Links.renderLink Links.securitySettingsLink)

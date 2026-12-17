@@ -29,6 +29,7 @@ import FloraWeb.Common.Auth
 import FloraWeb.Common.Auth.TwoFactor qualified as TwoFactor
 import FloraWeb.Common.Guards (guardThatRequestIsSameOrigin, guardThatUserHasProvidedTOTP)
 import FloraWeb.Common.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Sessions
 import FloraWeb.Pages.Templates
 import FloraWeb.Pages.Templates.Screens.Sessions as Sessions
@@ -69,7 +70,7 @@ newSessionHandler session = do
       pure $ AuthenticationRequired html
     Just u -> do
       Log.logInfo_ $ "[+] User is already logged: " <> display u
-      pure $ AlreadyAuthenticated "/"
+      pure $ AlreadyAuthenticated (Links.renderLink Links.homeLink)
 
 createSessionHandler
   :: (Error ServerError :> es, IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
@@ -94,7 +95,7 @@ createSessionHandler session LoginForm{email, password, totp} = do
                 else do
                   sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
                   sessionCookie <- craftSessionCookie sessionId
-                  pure $ AuthenticationSuccess ("/", sessionCookie)
+                  pure $ AuthenticationSuccess (Links.renderLink Links.homeLink, sessionCookie)
             else do
               Log.logInfo_ "Invalid password"
               body <- renderAuthFailure session
@@ -118,7 +119,7 @@ checkTOTPIsValid session userCode user = do
       Log.logInfo_ "[+] User connected!"
       sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
       sessionCookie <- craftSessionCookie sessionId
-      pure $ AuthenticationSuccess ("/", sessionCookie)
+      pure $ AuthenticationSuccess (Links.renderLink Links.homeLink, sessionCookie)
     else do
       Log.logInfo_ "[+] Couldn't authenticate user's TOTP code"
       body <- renderAuthFailure session
@@ -137,4 +138,4 @@ deleteSessionHandler session secFetchSite origin host = do
     FloraEnv{pool} <- Reader.ask
     Log.logInfo_ $ "[+] Logging-off session " <> display session.sessionId
     withReadWritePool pool $ deleteSession session.sessionId
-  redirectWithCookie "/" <$> emptySessionCookie
+  redirectWithCookie (Links.renderLink Links.homeLink) <$> emptySessionCookie

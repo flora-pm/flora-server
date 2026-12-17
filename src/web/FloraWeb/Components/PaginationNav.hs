@@ -1,10 +1,8 @@
 module FloraWeb.Components.PaginationNav where
 
 import Control.Monad (when)
-import Data.Function
 import Data.Text (Text)
 import Lucid (a_, class_, href_, nav_)
-import Servant.API (toUrlPiece)
 
 import Data.Positive
 import Flora.Domain.Search (SearchAction (..))
@@ -47,19 +45,11 @@ paginationNav totalResults currentPage searchAction = do
       Icons.arrowRight
 
 mkURL :: SearchAction -> Positive Word -> Text
-mkURL ListAllPackages pageNumber =
-  "/" <> toUrlPiece (Links.packageIndexLink pageNumber)
-mkURL (ListAllPackagesInNamespace namespace) pageNumber =
-  Links.namespaceLink namespace pageNumber
-    & Links.renderLink
-    & \l -> "/" <> l
-mkURL (SearchPackages searchTerm) pageNumber =
-  "/" <> toUrlPiece (Links.packageSearchLink searchTerm pageNumber)
-mkURL (DependentsOf namespace packageName mbSearchString) pageNumber =
-  case mbSearchString of
-    Nothing -> Links.dependentsPage namespace packageName pageNumber
-    Just searchString -> Links.dependentsPage namespace packageName pageNumber <> "q=" <> toUrlPiece searchString
-mkURL (SearchExecutable searchString) pageNumber =
-  "/" <> toUrlPiece (Links.packageWithExecutable pageNumber searchString)
-mkURL (SearchInAdvisories searchString) pageNumber =
-  "/" <> toUrlPiece (Links.searchInAdvisories pageNumber searchString)
+mkURL searchAction pageNumber =
+  Links.renderLink $ case searchAction of
+    ListAllPackages -> Links.packageIndexLink pageNumber
+    ListAllPackagesInNamespace namespace -> Links.namespaceLink namespace pageNumber
+    SearchPackages searchTerm -> Links.packageSearchLink searchTerm pageNumber
+    DependentsOf namespace packageName mbSearchString -> Links.packageDependents namespace packageName pageNumber mbSearchString
+    SearchExecutable searchString -> Links.packageSearchLink searchString pageNumber
+    SearchInAdvisories searchString -> Links.packageSearchLink searchString pageNumber

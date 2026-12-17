@@ -25,6 +25,7 @@ import Flora.Model.PackageUploader.Types
 import Flora.Model.Release.Types (Release (..), ReleaseFlags (..))
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Packages
 import FloraWeb.Pages.Templates.Types (FloraHTML)
 import Lucid.Orphans ()
@@ -176,7 +177,7 @@ getLatestViableRelease namespace packageName releases =
 
 renderCategory :: Category -> FloraHTML
 renderCategory Category{name, slug} = do
-  let resource = "/categories/" <> slug
+  let resource = Links.renderLink (Links.categoryLink slug)
   a_ [href_ resource] (toHtml name)
 
 displayCategories :: Vector Category -> FloraHTML

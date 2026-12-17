@@ -1,6 +1,5 @@
 module FloraWeb.Pages.Server.Admin.Groups where
 
-import Data.Text.Display (display)
 import Effectful
 import Effectful.Error.Static (Error)
 import Effectful.Log
@@ -26,6 +25,7 @@ import Flora.Model.PackageGroupPackage.Update qualified as Update
 import Flora.Model.User
 import Flora.Monad
 import FloraWeb.Common.Auth
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Admin.Groups
 import FloraWeb.Pages.Templates
 import FloraWeb.Pages.Templates.Error
@@ -68,7 +68,7 @@ addGroupHandler _session GroupCreationForm{name} = do
   FloraEnv{pool} <- Reader.ask
   packageGroup <- mkPackageGroup name
   withReadWritePool pool $ Update.insertPackageGroup packageGroup
-  pure $ GroupCreationSuccess "/admin/groups"
+  pure $ GroupCreationSuccess (Links.renderLink Links.adminGroupsLink)
 
 deleteGroupHandler
   :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es)
@@ -119,7 +119,7 @@ addPackageToGroupHandler sessionWithUser packageGroupId (AddPackageToGroupForm n
     Just package -> do
       packageGroupPackage <- mkPackageGroupPackage package.packageId packageGroupId
       withReadWritePool pool $ Update.addPackageToPackageGroup packageGroupPackage
-      pure $ PackageAddedToGroupSuccess ("/admin/groups/" <> display packageGroupId)
+      pure $ PackageAddedToGroupSuccess (Links.renderLink (Links.adminGroupLink packageGroupId))
 
 showGroupHandler
   :: (Error ServerError :> es, IOE :> es, Reader DomainEnv :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, RequireCallStack)
