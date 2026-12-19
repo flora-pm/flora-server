@@ -88,10 +88,11 @@ requirementListItem now allComponentDeps allSystemDeps =
           h4_ [class_ "inline-block text-large color-raise"] $ do
             toHtml component.componentName
             span_ [class_ "text-small color-secondary"]
-              $ toHtml $ " (" <> display (Vector.length componentDeps) <> " dependencies" <> systemCount <> ")"
-        unless (Vector.null componentDeps) $
-          ul_ [class_ "flow", role_ "list"] $
-            traverse_ (componentListItems now) componentDeps
+              $ toHtml
+              $ " (" <> display (Vector.length componentDeps) <> " dependencies" <> systemCount <> ")"
+        unless (Vector.null componentDeps)
+          $ ul_ [class_ "flow", role_ "list"]
+          $ traverse_ (componentListItems now) componentDeps
         unless (Vector.null systemDeps) $
           systemDependencies systemDeps
 
