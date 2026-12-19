@@ -393,8 +393,6 @@ library flora-web
     FloraWeb.Pages.Server.Settings
     FloraWeb.Pages.Templates
     FloraWeb.Pages.Templates.Admin
-    FloraWeb.Pages.Templates.Admin.Packages
-    FloraWeb.Pages.Templates.Admin.Users
     FloraWeb.Pages.Templates.Error
     FloraWeb.Pages.Templates.Haddock
     FloraWeb.Pages.Templates.Packages

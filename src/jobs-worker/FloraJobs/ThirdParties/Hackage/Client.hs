@@ -40,9 +40,6 @@ hackageClient = client (Proxy @HackageAPI)
 listHackageUsers :: ClientM [HackageUserObject]
 listHackageUsers = hackageClient // (.listUsers)
 
-getHackageUser :: Text -> ClientM HackageUserDetailsObject
-getHackageUser username = hackageClient // (.withUser) /: username // (.getUser)
-
 getPackageTarball :: VersionedPackage -> ClientM ByteString
 getPackageTarball versionedPackage =
   hackageClient
@@ -58,13 +55,6 @@ getPackageReadme path versionedPackage =
       // (.withPackage)
         /: versionedPackage
       // (.getReadme)
-
-getPackageUploadTime :: VersionedPackage -> ClientM UTCTime
-getPackageUploadTime packageName =
-  hackageClient
-    // (.withPackage)
-      /: packageName
-    // (.getUploadTime)
 
 getPackageChangelog :: Maybe Text -> VersionedPackage -> ClientM ImportedDocument
 getPackageChangelog path versionedPackage =
