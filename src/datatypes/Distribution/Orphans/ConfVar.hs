@@ -6,6 +6,7 @@ module Distribution.Orphans.ConfVar where
 import Data.Aeson (camelTo2)
 import Data.Aeson.TH
 import Data.Dynamic (Typeable)
+import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Display
@@ -63,3 +64,7 @@ instance Display (Condition ConfVar) where
       parenthesiseUnless :: Bool -> Text -> Text
       parenthesiseUnless True text = text
       parenthesiseUnless False text = "(" <> text <> ")"
+
+conjuncts :: Condition c -> NE.NonEmpty (Condition c)
+conjuncts (CAnd left right) = conjuncts left <> conjuncts right
+conjuncts condition = pure condition

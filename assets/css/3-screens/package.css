@@ -10,19 +10,49 @@
 	gap: var(--package-layout-gap);
 }
 
-.systemDependencies {
-	display: grid;
-	grid-template-columns: max-content max-content 1fr;
-	gap: var(--space-gutter-small) var(--space-gutter);
+.system-dependencies {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-gutter-small);
 }
 
-.systemDependencies > li {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
+.system-dependencies-entry + .system-dependencies-entry {
+	padding-block-start: var(--space-gutter-small);
+	border-block-start: 1px solid var(--color-stroke-secondary);
+}
+
+.system-dependencies-cases {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-gutter-tiny);
+	margin-block-start: var(--space-gutter-tiny);
+}
+
+.system-dependencies-case {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-gutter-tiny);
 	align-items: center;
+	padding-inline-start: var(--space-gutter-small);
+	border-inline-start: 2px solid var(--color-stroke-default);
 }
 
-.systemDependencies-kind {
-	justify-self: start;
+.system-dependencies-clauses {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-gutter-tiny);
+}
+
+.system-dependencies-case > .system-dependencies-clauses {
+	display: contents;
+}
+
+.system-dependencies-clause {
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
+}
+
+.system-dependencies-or {
+	flex-basis: 100%;
+	color: var(--color-text-tertiary);
 }
