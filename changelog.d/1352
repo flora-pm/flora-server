@@ -1,0 +1,3 @@
+synopsis: Update HLint actions to the Node 24 runtime
+prs: #1402
+issues: #1352

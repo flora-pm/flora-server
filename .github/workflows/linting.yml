@@ -26,12 +26,12 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: 'Set up HLint'
-      uses: haskell-actions/hlint-setup@fe9cd1cd1af94a23900c06738e73f6ddb092966a # v2.4.10
+      uses: haskell-actions/hlint-setup@c04631035af0a6787c85e33b3ea0128b8568b590 # Node 24 runtime, unreleased after v2.4.10
       with:
         version: '3.10'
 
     - name: 'Run HLint'
-      uses: haskell-actions/hlint-run@eaca4cfbf4a69f4eb875df38b6bc3e1657020378 # v2.4.10
+      uses: haskell-actions/hlint-run@d009541bdae0b8492992416e665bb6df8a3b5cde # Node 24 runtime, unreleased after v2.4.10
       with:
         path: '["src/", "test/", "app/"]'
         fail-on: warning
