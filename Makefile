@@ -144,9 +144,6 @@ docker-enter: ## Enter the docker environment
 start-tmux: ## Start a Tmux session with hot code reloading
 	./scripts/start-tmux.sh
 
-tags: ## Generate ctags for the project with `ghc-tags`
-	@ghc-tags -c src app
-
 migration: ## Generate timestamped database migration boilerplate files
 	@if test -z "$$name"; then \
 	  echo "Usage: make migration name=some-name"; \
