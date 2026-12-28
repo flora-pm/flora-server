@@ -21,8 +21,6 @@ services:
       # Shared with the live-eventlog forwarder;
       # This path is configured in the `eventlogSocketDirectory` configuration.
       - eventlog-socket:/tmp/flora-eventlog
-    links:
-      - flora-database
     environment:
       - CONFIG=flora.kdl
     command: sleep infinity
@@ -75,7 +73,7 @@ services:
       - local
       - live-eventlog
   jaeger:
-    image: jaegertracing/jaeger:2.18.0
+    image: docker.io/jaegertracing/jaeger:2.18.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
       LOG_LEVEL: debug
