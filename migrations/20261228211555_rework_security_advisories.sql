@@ -7,7 +7,7 @@ DELETE FROM security_advisories;
 CREATE TYPE affected_component_kind AS ENUM ('repository_package', 'ghc_component');
 
 ALTER TABLE affected_packages
-    ALTER COLUMN package_id DROP NOT NULL
+    DROP COLUMN IF EXISTS package_id
   , ADD COLUMN component_kind affected_component_kind NOT NULL
   , ADD COLUMN namespace text
   , ADD COLUMN affected_component text NOT NULL

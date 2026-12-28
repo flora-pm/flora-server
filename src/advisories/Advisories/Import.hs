@@ -4,7 +4,6 @@ import Data.Foldable (forM_)
 import Data.Function ((&))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Traversable (forM)
 import Data.UUID.V4 qualified as UUID
@@ -31,8 +30,6 @@ import Advisories.Model.Affected.Types
 import Advisories.Model.Affected.Update qualified as Update
 import Flora.Database
 import Flora.Environment.Domain (DomainEnv (..))
-import Flora.Model.Package.Guard (guardThatPackageExists)
-import Flora.Model.Package.Types
 import Flora.Monad
 import OSV.Reference.Orphans
 
@@ -111,32 +108,34 @@ processAdvisory advisoryId advisory =
     }
 
 collectAffectedPackages
-  :: ( IOE :> es
-     , Reader DomainEnv :> es
-     )
+  :: IOE :> es
   => Vector Affected
   -> FloraM es (AdvisoryId -> [(AffectedPackageDAO, [AffectedVersionRangeDAO])])
 collectAffectedPackages affectedPackages = do
   mkEntries <- forM (Vector.toList affectedPackages) $ \affected -> do
-    (componentKind, namespace, affectedComponent, packageId) <- resolveComponent affected.affectedComponentIdentifier
     affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
     let declarations =
           affected.affectedDeclarations
             & fmap (uncurry AffectedDeclaration)
             & Vector.fromList
     let mkAffectedPackageDAO advisoryId =
-          AffectedPackageDAO
-            { affectedPackageId = affectedPackageId
-            , advisoryId = advisoryId
-            , packageId = packageId
-            , cvss = affected.affectedCVSS
-            , architectures = fmap Vector.fromList affected.affectedArchitectures
-            , operatingSystems = fmap Vector.fromList affected.affectedOS
-            , componentKind = componentKind
-            , namespace = namespace
-            , affectedComponent = affectedComponent
-            , declarations = Aeson declarations
-            }
+          let mkDAO componentKind namespace affectedComponent =
+                AffectedPackageDAO
+                  { affectedPackageId = affectedPackageId
+                  , advisoryId = advisoryId
+                  , cvss = affected.affectedCVSS
+                  , architectures = fmap Vector.fromList affected.affectedArchitectures
+                  , operatingSystems = fmap Vector.fromList affected.affectedOS
+                  , componentKind = componentKind
+                  , namespace = namespace
+                  , affectedComponent = affectedComponent
+                  , declarations = Aeson declarations
+                  }
+           in case affected.affectedComponentIdentifier of
+                Repository _ (RepositoryName repositoryName) packageName ->
+                  mkDAO RepositoryPackageKind (Just repositoryName) (Text.pack (unPackageName packageName))
+                GHC ghcComponent ->
+                  mkDAO GHCComponentKind Nothing (ghcComponentToText ghcComponent)
     versionRangeDAOs <- forM affected.affectedVersions $ \affectedVersion -> do
       affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
       pure
@@ -148,18 +147,3 @@ collectAffectedPackages affectedPackages = do
           }
     pure (\advisoryId -> (mkAffectedPackageDAO advisoryId, versionRangeDAOs))
   pure (\advisoryId -> fmap ($ advisoryId) mkEntries)
-  where
-    resolveComponent
-      :: (IOE :> es, Reader DomainEnv :> es)
-      => ComponentIdentifier
-      -> FloraM es (ComponentKind, Maybe Text, Text, Maybe PackageId)
-    resolveComponent componentIdentifier = do
-      DomainEnv{pool} <- Reader.ask
-      case componentIdentifier of
-        Repository _ (RepositoryName repositoryName) affectedPackageName -> do
-          let componentName = Text.pack (unPackageName affectedPackageName)
-          mPackage <- guardThatPackageExists pool (Namespace repositoryName) (PackageName componentName)
-          pure (RepositoryPackageKind, Just repositoryName, componentName, fmap (.packageId) mPackage)
-        GHC ghcComponent -> do
-          mPackage <- guardThatPackageExists pool ghcPackageNamespace ghcPackageName
-          pure (GHCComponentKind, Nothing, ghcComponentToText ghcComponent, fmap (.packageId) mPackage)

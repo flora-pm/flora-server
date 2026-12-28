@@ -40,7 +40,12 @@ advisoryListRow specifyPackage preview = do
         case affectedComponentPackage preview.component of
           Just (namespace, packageName) -> a_ [class_ "", href_ $ Links.renderLink (Links.packageLink namespace packageName)] label
           Nothing -> label
-    div_ [class_ "package-advisory-list-item__summary"] (toHtml preview.summary)
+    div_ [class_ "package-advisory-list-item__summary"] $ do
+      case preview.component of
+        AffectedGHCComponent{}
+          | not specifyPackage -> strong_ (toHtml (affectedComponentLabel preview.component)) >> " "
+        _ -> pure ()
+      toHtml preview.summary
     div_ [class_ "package-advisory-list-item__published"]
       $ toHtml
       $ Time.formatTime Time.defaultTimeLocale "%_d %b %Y" preview.published

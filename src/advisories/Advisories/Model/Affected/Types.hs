@@ -103,7 +103,6 @@ affectedComponentPackage (AffectedGHCComponent _ packageId) =
 data AffectedPackageDAO = AffectedPackageDAO
   { affectedPackageId :: AffectedPackageId
   , advisoryId :: AdvisoryId
-  , packageId :: Maybe PackageId
   , cvss :: CVSS
   , architectures :: Maybe (Vector Architecture)
   , operatingSystems :: Maybe (Vector OS)
@@ -124,10 +123,6 @@ data AffectedDeclaration = AffectedDeclaration
   }
   deriving stock (Generic, Show)
   deriving anyclass (FromJSON, NFData, ToJSON)
-
-deriving via (Aeson AffectedDeclaration) instance ToField AffectedDeclaration
-
-deriving via (Aeson AffectedDeclaration) instance FromField AffectedDeclaration
 
 newtype AffectedVersionId = AffectedVersionId {getAffectedVersionId :: UUID}
   deriving stock (Generic, Show)
