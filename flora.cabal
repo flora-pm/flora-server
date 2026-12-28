@@ -186,7 +186,6 @@ library
     Log.Backend.File
     Lucid.Orphans
     OSV.Reference.Orphans
-    Pandoc.Orphans
     Prometheus.Servant.HasEndpoint
     Servant.API.ContentTypes.GZip
 
