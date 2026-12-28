@@ -57,12 +57,12 @@ instance FromField ComponentKind where
   fromField f Nothing = returnError UnexpectedNull f ""
   fromField _ (Just bs) | Just kind <- parseComponentKind bs = pure kind
   fromField f (Just bs) =
-    returnError ConversionFailed f $
-      Text.unpack $
-        "Conversion error: Expected component kind to be one of "
-          <> Text.intercalate ", " (componentKindToText <$> [minBound .. maxBound])
-          <> ", but instead got "
-          <> decodeUtf8 bs
+    returnError ConversionFailed f
+      $ Text.unpack
+      $ "Conversion error: Expected component kind to be one of "
+        <> Text.intercalate ", " (componentKindToText <$> [minBound .. maxBound])
+        <> ", but instead got "
+        <> decodeUtf8 bs
 
 instance ToField ComponentKind where
   toField = Escape . encodeUtf8 . componentKindToText

@@ -6,6 +6,8 @@ module Advisories.System.Orphans where
 import Control.DeepSeq
 import Data.Aeson (camelTo2)
 import Data.Aeson.TH
+import Data.Text (Text)
+import Data.Text qualified as Text
 import Database.PostgreSQL.Simple.FromField
 import Database.PostgreSQL.Simple.Newtypes
 import Database.PostgreSQL.Simple.ToField
@@ -40,9 +42,9 @@ instance FromField GHCComponent where
     case ghcComponentFromText rawField of
       Just ghcComponent -> pure ghcComponent
       Nothing ->
-        returnError ConversionFailed f $
-          Text.unpack $
-            "Conversion error: Expected GHC component to be one of "
-              <> Text.intercalate ", " (ghcComponentToText <$> [minBound .. maxBound])
-              <> ", but instead got "
-              <> rawField
+        returnError ConversionFailed f
+          $ Text.unpack
+          $ "Conversion error: Expected GHC component to be one of "
+            <> Text.intercalate ", " (ghcComponentToText <$> [minBound .. maxBound])
+            <> ", but instead got "
+            <> rawField
