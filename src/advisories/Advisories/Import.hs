@@ -1,18 +1,16 @@
 module Advisories.Import where
 
-import Data.Aeson hiding (Result (..))
 import Data.Foldable (forM_)
 import Data.Function ((&))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Maybe (catMaybes)
 import Data.Text qualified as Text
-import Data.Text.Display
 import Data.Traversable (forM)
 import Data.UUID.V4 qualified as UUID
 import Data.Vector (Vector)
 import Data.Vector qualified as Vector
 import Database.PostgreSQL.Simple (Only (..))
+import Database.PostgreSQL.Simple.Newtypes
 import Effectful
 import Effectful.Error.Static
 import Effectful.Log (Log)
@@ -32,8 +30,6 @@ import Advisories.Model.Affected.Types
 import Advisories.Model.Affected.Update qualified as Update
 import Flora.Database
 import Flora.Environment.Domain (DomainEnv (..))
-import Flora.Model.Package.Guard (guardThatPackageExists)
-import Flora.Model.Package.Types
 import Flora.Monad
 import OSV.Reference.Orphans
 
@@ -85,9 +81,10 @@ importAdvisory advisory = do
   let advisoryAffectedPackages = Vector.fromList advisory.advisoryAffected
   advisoryIdForInsert <- AdvisoryId <$> liftIO UUID.nextRandom
   let advisoryDAO = processAdvisory advisoryIdForInsert advisory
-  Only advisoryId <- withReadWritePool pool $ Update.upsertAdvisory advisoryDAO
-  entries <- collectAffectedPackages advisoryId advisoryAffectedPackages
-  withReadWritePool pool $ Update.setAdvisoryAffectedPackages advisoryId entries
+  mkEntries <- collectAffectedPackages advisoryAffectedPackages
+  withReadWritePool pool $ do
+    Only advisoryId <- Update.upsertAdvisory advisoryDAO
+    Update.setAdvisoryAffectedPackages advisoryId (mkEntries advisoryId)
 
 processAdvisory
   :: AdvisoryId
@@ -105,65 +102,48 @@ processAdvisory advisoryId advisory =
     , aliases = Vector.fromList (printOsvId <$> advisory.advisoryAliases)
     , related = Vector.fromList (printOsvId <$> advisory.advisoryRelated)
     , advisoryReferences = References $ Vector.fromList advisory.advisoryReferences
-    , pandoc = advisory.advisoryPandoc
     , html = advisory.advisoryHtml
     , summary = advisory.advisorySummary
     , details = advisory.advisoryDetails
     }
 
--- | Resolve every upstream @[[affected]]@ entry into an affected-package DAO
--- with its version-range DAOs. Entries whose package does not exist in the
--- database are skipped with a log line.
 collectAffectedPackages
-  :: ( IOE :> es
-     , Log :> es
-     , Reader DomainEnv :> es
-     )
-  => AdvisoryId
-  -> Vector Affected
-  -> FloraM es [(AffectedPackageDAO, [AffectedVersionRangeDAO])]
-collectAffectedPackages advisoryId affectedPackages = do
-  DomainEnv{pool} <- Reader.ask
-  entries <-
-    forM (Vector.toList affectedPackages) $ \affected -> do
-      let (namespace, packageName) =
-            case affected.affectedComponentIdentifier of
-              Repository _ (RepositoryName repositoryName) affectedPackageName ->
-                (Namespace repositoryName, PackageName (Text.pack . unPackageName $ affectedPackageName))
-              GHC _ -> (Namespace "hackage", PackageName "ghc")
-      mPackage <- guardThatPackageExists pool namespace packageName
-      case mPackage of
-        Nothing -> do
-          Log.logAttention "Affected package does not exist, skipping affected-package link" $
-            object
-              [ "namespace" .= display namespace
-              , "package" .= display packageName
-              ]
-          pure Nothing
-        Just package -> do
-          affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
-          let declarations =
-                affected.affectedDeclarations
-                  & fmap (uncurry AffectedDeclaration)
-                  & Vector.fromList
-          let affectedPackageDAO =
+  :: IOE :> es
+  => Vector Affected
+  -> FloraM es (AdvisoryId -> [(AffectedPackageDAO, [AffectedVersionRangeDAO])])
+collectAffectedPackages affectedPackages = do
+  mkEntries <- forM (Vector.toList affectedPackages) $ \affected -> do
+    affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
+    let declarations =
+          affected.affectedDeclarations
+            & fmap (uncurry AffectedDeclaration)
+            & Vector.fromList
+    let mkAffectedPackageDAO advisoryId =
+          let mkDAO componentKind namespace affectedComponent =
                 AffectedPackageDAO
                   { affectedPackageId = affectedPackageId
                   , advisoryId = advisoryId
-                  , packageId = package.packageId
                   , cvss = affected.affectedCVSS
                   , architectures = fmap Vector.fromList affected.affectedArchitectures
                   , operatingSystems = fmap Vector.fromList affected.affectedOS
-                  , declarations = declarations
+                  , componentKind = componentKind
+                  , namespace = namespace
+                  , affectedComponent = affectedComponent
+                  , declarations = Aeson declarations
                   }
-          versionRangeDAOs <- forM affected.affectedVersions $ \affectedVersion -> do
-            affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
-            pure
-              AffectedVersionRangeDAO
-                { affectedVersionId = affectedVersionId
-                , affectedPackageId = affectedPackageId
-                , introducedVersion = affectedVersion.affectedVersionRangeIntroduced
-                , fixedVersion = affectedVersion.affectedVersionRangeFixed
-                }
-          pure (Just (affectedPackageDAO, versionRangeDAOs))
-  pure (catMaybes entries)
+           in case affected.affectedComponentIdentifier of
+                Repository _ (RepositoryName repositoryName) packageName ->
+                  mkDAO RepositoryPackageKind (Just repositoryName) (Text.pack (unPackageName packageName))
+                GHC ghcComponent ->
+                  mkDAO GHCComponentKind Nothing (ghcComponentToText ghcComponent)
+    versionRangeDAOs <- forM affected.affectedVersions $ \affectedVersion -> do
+      affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
+      pure
+        AffectedVersionRangeDAO
+          { affectedVersionId = affectedVersionId
+          , affectedPackageId = affectedPackageId
+          , introducedVersion = affectedVersion.affectedVersionRangeIntroduced
+          , fixedVersion = affectedVersion.affectedVersionRangeFixed
+          }
+    pure (\advisoryId -> (mkAffectedPackageDAO advisoryId, versionRangeDAOs))
+  pure (\advisoryId -> fmap ($ advisoryId) mkEntries)

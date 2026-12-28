@@ -5,7 +5,7 @@ module Advisories.Model.Advisory.Update where
 import Data.Maybe (fromJust)
 import Database.PostgreSQL.Entity
 import Database.PostgreSQL.Simple (Only (..))
-import Database.PostgreSQL.Simple.SqlQQ (sql)
+import Database.PostgreSQL.Simple.SqlQQ
 import Effectful
 
 import Advisories.Model.Advisory.Types
@@ -31,7 +31,6 @@ upsertAdvisory advisoryDAO =
                , aliases = EXCLUDED.aliases
                , related = EXCLUDED.related
                , advisory_references = EXCLUDED.advisory_references
-               , pandoc = EXCLUDED.pandoc
                , html = EXCLUDED.html
                , summary = EXCLUDED.summary
                , details = EXCLUDED.details

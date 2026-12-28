@@ -186,7 +186,6 @@ library
     Log.Backend.File
     Lucid.Orphans
     OSV.Reference.Orphans
-    Pandoc.Orphans
     Prometheus.Servant.HasEndpoint
     Servant.API.ContentTypes.GZip
 
@@ -309,6 +308,7 @@ library flora-advisories
   build-depends:
     aeson,
     base,
+    bytestring,
     Cabal-syntax,
     cvss ^>=0.3.0.0,
     deepseq,
@@ -319,7 +319,7 @@ library flora-advisories
     hsec-sync ^>=0.2.0.3,
     hsec-tools,
     log-effectful,
-    pandoc-types,
+    optics-core,
     pg-entity,
     postgresql-simple,
     text,
@@ -718,7 +718,6 @@ test-suite flora-test
     nothunks,
     optics-core,
     optparse-applicative,
-    pandoc-types,
     postgresql-migration,
     postgresql-simple,
     prometheus-effectful,

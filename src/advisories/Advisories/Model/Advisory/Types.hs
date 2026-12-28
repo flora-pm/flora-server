@@ -13,14 +13,12 @@ import Database.PostgreSQL.Simple.ToField (ToField (..))
 import GHC.Generics
 import Security.Advisories.Core.Advisory
 import Security.Advisories.Core.HsecId
-import Text.Pandoc.Definition
 
 import Advisories.CAPEC.Orphans ()
 import Advisories.CWE.Orphans ()
 import Advisories.HsecId.Orphans ()
 import Advisories.Keyword.Orphans ()
 import OSV.Reference.Orphans (References (..))
-import Pandoc.Orphans ()
 
 newtype AdvisoryId = AdvisoryId {getAdvisoryId :: UUID}
   deriving stock (Generic, Show)
@@ -37,7 +35,6 @@ data AdvisoryDAO = AdvisoryDAO
   , aliases :: Vector Text
   , related :: Vector Text
   , advisoryReferences :: References
-  , pandoc :: Pandoc
   , html :: Text
   , summary :: Text
   , details :: Text
