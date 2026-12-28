@@ -40,7 +40,6 @@ import Distribution.Types.Flag (PackageFlag (..))
 import Distribution.Types.Flag qualified as Flag
 import Distribution.Types.Version (Version, mkVersion, versionNumbers)
 import Lucid
-import Servant (toUrlPiece)
 import Text.PrettyPrint (Doc, hcat, render)
 import Text.PrettyPrint qualified as PP
 
@@ -77,11 +76,13 @@ showDependents
   -> Word
   -> Word
   -> Package
+  -> Word
   -> Vector DependencyInfo
   -> Positive Word
+  -> Maybe Text
   -> Bool
   -> FloraHTML
-showDependents now numberOfReleases latestRelease numberOfDependencies numberOfDependents package packagesInfo currentPage latestViableRelease = do
+showDependents now numberOfReleases latestRelease numberOfDependencies numberOfDependents package numberOfResults packagesInfo currentPage mSearch latestViableRelease = do
   presentationHeader
     numberOfReleases
     latestRelease
@@ -98,7 +99,7 @@ showDependents now numberOfReleases latestRelease numberOfDependencies numberOfD
       Vector.forM_
         packagesInfo
         ( \dep -> do
-            let link = Links.packageResource dep.namespace dep.name
+            let link = Links.renderLink (Links.packageLink dep.namespace dep.name)
             let mLastUploadedAt = if isJust dep.revisedAt then dep.revisedAt else dep.uploadedAt
             li_ [] $
               packageCard
@@ -114,8 +115,8 @@ showDependents now numberOfReleases latestRelease numberOfDependencies numberOfD
                   , exactMatch = False
                   }
         )
-    when (numberOfDependents > 30) $
-      paginationNav numberOfDependents currentPage (DependentsOf package.namespace package.name Nothing)
+    when (numberOfResults > 30) $
+      paginationNav numberOfResults currentPage (DependentsOf package.namespace package.name mSearch)
 
 showDependencies
   :: UTCTime
@@ -180,7 +181,7 @@ versionListItem now namespace packageName release = do
             span_ [class_ "color-tertiary"] Icons.cloudUpload
             span_ [class_ "sr-only"] "Uploaded: "
             time_ [datetime_ timeLabelFull, title_ ("Uploaded: " <> timeLabelFull)] (toHtml $ formatUploadTime ts now)
-  let link = "/packages/" <> display namespace <> "/" <> display packageName <> "/" <> display release.version
+  let link = Links.renderLink (Links.packageVersionLink namespace packageName release.version)
   li_ $ do
     a_ [href_ link, class_ "entityCard"] $ do
       div_ [class_ "cluster cluster--tiny"] $ do
@@ -221,7 +222,7 @@ packageListing now mExactMatchItems packages =
   ul_ [class_ "flow flow--small", role_ "list"] $ do
     whenJust mExactMatchItems $ \exactMatchItems ->
       forM_ exactMatchItems $ \em -> do
-        let link = "/packages/" <> display em.namespace <> "/" <> display em.name
+        let link = Links.renderLink (Links.packageLink em.namespace em.name)
         let mLastUploadedAt = if isJust em.revisedAt then em.revisedAt else em.uploadedAt
         li_ $
           packageCard
@@ -237,7 +238,7 @@ packageListing now mExactMatchItems packages =
               , exactMatch = True
               }
     Vector.forM_ packages $ \p -> do
-      let link = "/packages/" <> display p.namespace <> "/" <> display p.name
+      let link = Links.renderLink (Links.packageLink p.namespace p.name)
       let mLastUploadedAt = if isJust p.revisedAt then p.revisedAt else p.uploadedAt
       li_ $
         packageCard
@@ -312,7 +313,7 @@ displayInstructions namespace packageName latestRelease = do
       p_ $ do
         let v = display latestRelease.version
             tarballName = display packageName <> "-" <> v <> ".tar.gz"
-            tarballLink = "/packages/" <> display namespace <> "/" <> display packageName <> "/" <> v <> "/" <> tarballName
+            tarballLink = Links.renderLink (Links.packageTarballLink namespace packageName latestRelease.version tarballName)
         a_ [class_ "btn btn--tiny", href_ tarballLink, download_ "", title_ ("Download archive " <> tarballName)] $ do
           Icons.download
           "Download Archive"
@@ -329,7 +330,7 @@ displayPackageDeprecation (PackageAlternatives inFavourOf) =
             \PackageAlternative{namespace, package} ->
               li_ [] $
                 a_
-                  [href_ $ Links.packageResource namespace package]
+                  [href_ $ Links.renderLink (Links.packageLink namespace package)]
                   (text $ display namespace <> "/" <> display package)
 
 displayReleaseDeprecation :: Maybe (Namespace, PackageName, Version) -> FloraHTML
@@ -339,7 +340,7 @@ displayReleaseDeprecation mLatestViableRelease =
     Just (namespace, package, version) -> do
       p_ [] (text "This release has been deprecated in favour of: ")
       a_
-        [href_ $ Links.versionResource namespace package version]
+        [href_ $ Links.renderLink (Links.packageVersionLink namespace package version)]
         (text $ display namespace <> "/" <> display package <> "-" <> display version)
 
 displayPackageFlags :: ReleaseFlags -> FloraHTML
@@ -495,7 +496,7 @@ presentationHeader numberOfReleases release numberOfDependencies numberOfDepende
         div_ [class_ "flow"] $ do
           h1_ [class_ "pageHead-title tracking-tight"] $ do
             span_ [class_ "prefix"] $ do
-              a_ [href_ (Links.namespacePage package.namespace (PositiveUnsafe 1))] (toHtml $ display namespace)
+              a_ [href_ (Links.renderLink (Links.namespaceLink package.namespace (PositiveUnsafe 1)))] (toHtml $ display namespace)
               toHtmlRaw ("&ThinSpace;/&ThinSpace;" :: Text)
             toHtml package.name
           p_ [class_ "pageHead-subtitle text-break"] (toHtml release.synopsis)
@@ -523,22 +524,22 @@ presentationHeader numberOfReleases release numberOfDependencies numberOfDepende
       div_ [class_ "pageHead-tip"] $ do
         -- TODO: [non-urgent] Split tabs in a separate function
         nav_ [class_ "tabs", id_ "subsections", ariaLabel_ "Package sections"] $ do
-          a_ ([class_ "tab", href_ (Links.versionResource namespace name release.version)] <> ([ariaCurrent_ "page" | sectionId == "about"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageVersionLink namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "about"])) $ do
             Icons.bookOpenText
             "About"
-          a_ ([class_ "tab", href_ (Links.versionsPage namespace name)] <> ([ariaCurrent_ "page" | sectionId == "versions"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageVersions namespace name))] <> ([ariaCurrent_ "page" | sectionId == "versions"])) $ do
             Icons.history
             toHtml $ display numberOfReleases <> if numberOfReleases > 1 then " Versions" else " Version"
-          a_ ([class_ "tab", href_ ("/" <> toUrlPiece (Links.packageVersionChangelog namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "changelog"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageVersionChangelog namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "changelog"])) $ do
             Icons.logs
             "Changelog"
-          a_ ([class_ "tab", href_ (Links.dependenciesPage namespace name release.version)] <> ([ariaCurrent_ "page" | sectionId == "dependencies"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageDependencies namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "dependencies"])) $ do
             Icons.folderTree
             toHtml $ display numberOfDependencies <> if numberOfDependencies == 1 then " Dependency" else " Dependencies"
-          a_ ([class_ "tab", href_ (Links.dependentsPage namespace name (PositiveUnsafe 1))] <> ([ariaCurrent_ "page" | sectionId == "dependents"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageDependents namespace name (PositiveUnsafe 1) Nothing))] <> ([ariaCurrent_ "page" | sectionId == "dependents"])) $ do
             Icons.packageSearch
             toHtml $ display numberOfDependents <> if numberOfDependents > 1 then " Dependents" else " Dependent"
-          a_ ([class_ "tab", href_ ("/" <> toUrlPiece (Links.packageSecurity namespace name))] <> ([ariaCurrent_ "page" | sectionId == "security"])) $ do
+          a_ ([class_ "tab", href_ (Links.renderLink (Links.packageSecurity namespace name))] <> ([ariaCurrent_ "page" | sectionId == "security"])) $ do
             Icons.shieldAlert
             "Security"
         div_ [class_ "tabs-mobile", id_ "subsectionsMobile"] $ do
@@ -549,21 +550,21 @@ presentationHeader numberOfReleases release numberOfDependencies numberOfDepende
               div_ [] $ toHtml $ currentSectionLabel sectionId
             Icons.chevronUpDown
           nav_ [class_ "dropdown dropdown--full", id_ "subsections-mobile-menu", ariaLabel_ "Package sections", popover_ ""] $ do
-            a_ ([class_ "dropdown-item", href_ (Links.versionResource namespace name release.version)] <> ([ariaCurrent_ "page" | sectionId == "about"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageVersionLink namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "about"])) $ do
               Icons.bookOpenText
               "About"
-            a_ ([class_ "dropdown-item", href_ (Links.versionsPage namespace name)] <> ([ariaCurrent_ "page" | sectionId == "versions"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageVersions namespace name))] <> ([ariaCurrent_ "page" | sectionId == "versions"])) $ do
               Icons.history
               toHtml $ display numberOfReleases <> if numberOfReleases > 1 then " Versions" else " Version"
-            a_ ([class_ "dropdown-item", href_ ("/" <> toUrlPiece (Links.packageVersionChangelog namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "changelog"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageVersionChangelog namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "changelog"])) $ do
               Icons.logs
               "Changelog"
-            a_ ([class_ "dropdown-item", href_ (Links.dependenciesPage namespace name release.version)] <> ([ariaCurrent_ "page" | sectionId == "dependencies"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageDependencies namespace name release.version))] <> ([ariaCurrent_ "page" | sectionId == "dependencies"])) $ do
               Icons.folderTree
               toHtml $ display numberOfDependencies <> if numberOfDependencies == 1 then " Dependency" else " Dependencies"
-            a_ ([class_ "dropdown-item", href_ (Links.dependentsPage namespace name (PositiveUnsafe 1))] <> ([ariaCurrent_ "page" | sectionId == "dependents"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageDependents namespace name (PositiveUnsafe 1) Nothing))] <> ([ariaCurrent_ "page" | sectionId == "dependents"])) $ do
               Icons.packageSearch
               toHtml $ display numberOfDependents <> if numberOfDependents > 1 then " Dependents" else " Dependent"
-            a_ ([class_ "dropdown-item", href_ ("/" <> toUrlPiece (Links.packageSecurity namespace name))] <> ([ariaCurrent_ "page" | sectionId == "security"])) $ do
+            a_ ([class_ "dropdown-item", href_ (Links.renderLink (Links.packageSecurity namespace name))] <> ([ariaCurrent_ "page" | sectionId == "security"])) $ do
               Icons.packageSearch
               "Security"

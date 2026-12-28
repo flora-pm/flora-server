@@ -13,7 +13,7 @@ import Log qualified
 import Lucid
 import Optics.Core (view)
 import RequireCallStack
-import Servant (Headers (..), ServerT)
+import Servant (ServerT)
 import Text.Atom.Feed qualified as Atom
 
 import Flora.Database
@@ -44,9 +44,9 @@ homeFeedHandler
   :: ( IOE :> es
      , Reader FeatureEnv :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> FloraM es (Html ())
-homeFeedHandler (Headers session _) = do
+homeFeedHandler session = do
   templateEnv <- templateFromSession session defaultTemplateEnv
   render
     templateEnv
@@ -83,10 +83,10 @@ searchPackageHandler
      , Reader FloraEnv :> es
      , Time :> es
      )
-  => SessionWithCookies (Maybe User)
+  => Session (Maybe User)
   -> PackageFeedSearchForm
   -> FloraM es (Html ())
-searchPackageHandler (Headers session _) PackageFeedSearchForm{search = packageName} = do
+searchPackageHandler session PackageFeedSearchForm{search = packageName} = do
   templateEnv <- templateFromSession session defaultTemplateEnv
   results <-
     if Text.null packageName

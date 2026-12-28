@@ -2,12 +2,16 @@
 
 module FloraWeb.Common.Guards where
 
+import Control.Monad (unless)
 import Data.Text (Text)
+import Data.Text qualified as Text
 import Effectful
+import Effectful.Error.Static (Error, throwError)
 import Effectful.Reader.Static (Reader)
 import Effectful.Reader.Static qualified as Reader
 import Log qualified
 import Optics.Core
+import Servant (ServerError, err403)
 
 import Flora.Database
 import Flora.Environment.Env
@@ -53,3 +57,21 @@ guardThatUserHasProvidedTOTP session mTOTP totpAction = do
               & (#flashError ?~ mkError "Must provide an OTP code")
       body <- render templateEnv Sessions.newSession
       pure $ AuthenticationFailure body
+
+guardThatRequestIsSameOrigin
+  :: Error ServerError :> es
+  => Maybe Text
+  -> Maybe Text
+  -> Maybe Text
+  -> FloraM es ()
+guardThatRequestIsSameOrigin secFetchSite origin host =
+  unless (isSameOriginRequest secFetchSite origin host) $ do
+    Log.logAttention_ "Cross-origin request rejected"
+    throwError err403
+
+isSameOriginRequest :: Maybe Text -> Maybe Text -> Maybe Text -> Bool
+isSameOriginRequest secFetchSite origin host =
+  case (secFetchSite, origin) of
+    (Just site, _) -> site `elem` ["same-origin", "none"]
+    (Nothing, Nothing) -> True
+    (Nothing, Just o) -> Just (Text.drop 3 $ snd $ Text.breakOn "://" o) == host

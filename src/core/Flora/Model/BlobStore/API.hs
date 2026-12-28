@@ -11,6 +11,7 @@ module Flora.Model.BlobStore.API
   )
 where
 
+import Control.Monad (unless)
 import Crypto.Hash.SHA256 qualified as SHA
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as BS
@@ -73,7 +74,7 @@ runBlobStoreFS fp e = do
           else pure Nothing
       Put hash content -> do
         (file, exists) <- doesHashExist hash
-        if exists then pure () else liftIO $ BS.writeFile file content
+        unless exists $ liftIO $ BS.writeFile file content
 
 -- | Run the blob store selected by the feature environment: the filesystem
 -- implementation when one is configured, the in-memory one otherwise.

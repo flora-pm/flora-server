@@ -109,14 +109,14 @@ main = do
                     { Arb.onJobFailure = \job message startTime endTime -> do
                         let duration = diffUTCTime endTime startTime
                         Arb.onJobFailure instrumentedHooks job message startTime endTime
-                        liftIO $
-                          runEff $
-                            Log.runLog ("flora-jobs-" <> display jobsEnv.environment) logger defaultLogLevel $
-                              Log.logAttention message $
-                                object
-                                  [ "duration" .= duration
-                                  , "payload" .= Arb.payload job
-                                  ]
+                        liftIO
+                          $ runEff
+                          $ Log.runLog ("flora-jobs-" <> display jobsEnv.environment) logger defaultLogLevel
+                          $ Log.logAttention message
+                          $ object
+                            [ "duration" .= duration
+                            , "payload" .= Arb.payload job
+                            ]
                     }
               }
 
@@ -207,18 +207,18 @@ processJob
   -> Arb.JobRead PackageJob
   -> ArbS.SimpleDb JobQueues IO ()
 processJob workerEnv jobsRunnerEnv logger job =
-  provideCallStack $
-    liftIO $
-      runJobRunner
-        jobsRunnerEnv
-        logger
-        (Log.localDomain "job-runner" $ Runner.runner workerEnv job)
+  provideCallStack
+    $ liftIO
+    $ runJobRunner
+      jobsRunnerEnv
+      logger
+      (Log.localDomain "job-runner" $ Runner.runner workerEnv job)
 
 arbiterLogCallback :: Text -> Log.Logger -> Worker.LogLevel -> Text -> [Worker.Pair] -> IO ()
 arbiterLogCallback component logger level message context =
-  runEff $
-    Log.runLog component logger defaultLogLevel $
-      Log.logMessage (toLogBaseLevel level) message (object context)
+  runEff
+    $ Log.runLog component logger defaultLogLevel
+    $ Log.logMessage (toLogBaseLevel level) message (object context)
   where
     toLogBaseLevel :: Worker.LogLevel -> LogLevel
     toLogBaseLevel = \case

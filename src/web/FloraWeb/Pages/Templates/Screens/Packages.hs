@@ -17,6 +17,7 @@ import Data.Vector.Algorithms.Intro qualified as MVector
 import Distribution.Version
 import Lucid
 
+import Distribution.VersionMultirange (pointVersions)
 import Flora.Model.Category.Types (Category (..))
 import Flora.Model.Package.Types
 import Flora.Model.PackageGroup.Types
@@ -24,6 +25,7 @@ import Flora.Model.PackageUploader.Types
 import Flora.Model.Release.Types (Release (..), ReleaseFlags (..))
 import FloraWeb.Components.Icons qualified as Icons
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Packages
 import FloraWeb.Pages.Templates.Types (FloraHTML)
 import Lucid.Orphans ()
@@ -143,10 +145,11 @@ packageBody
                 then displayReleaseDeprecation (getLatestViableRelease namespace packageName packageReleases)
                 else displayInstructions namespace packageName latestRelease
         -- TODO: [non-urgent] Split into its own function
-        unless (Vector.null latestRelease.testedWith) $
+        let testedWith = pointVersions latestRelease.testedWith
+        unless (Vector.null testedWith) $
           section_ [class_ "flow flow--small"] $ do
             h3_ [class_ "title-section"] "Tested Compilers"
-            displayTestedWith latestRelease.testedWith
+            displayTestedWith testedWith
         -- TODO: [non-urgent] Make a "Build Targets" section
         case flags of
           ReleaseFlags f -> unless (Vector.null f) $
@@ -174,7 +177,7 @@ getLatestViableRelease namespace packageName releases =
 
 renderCategory :: Category -> FloraHTML
 renderCategory Category{name, slug} = do
-  let resource = "/categories/" <> slug
+  let resource = Links.renderLink (Links.categoryLink slug)
   a_ [href_ resource] (toHtml name)
 
 displayCategories :: Vector Category -> FloraHTML

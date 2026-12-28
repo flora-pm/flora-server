@@ -17,7 +17,6 @@ module Flora.Database
   , execute
   , execute_
   , executeMany
-  , upsert
   , upsertMany
 
     -- * Interpreters
@@ -101,18 +100,6 @@ executeMany q params = send (ExecuteMany q params)
 upsertQuery :: forall e. Entity e => Vector Field -> Query
 upsertQuery fieldsToReplace =
   _insert @e <> _onConflictDoUpdate (Vector.singleton (primaryKey @e)) fieldsToReplace
-
--- | Insert an entity, replacing the given fields on primary-key conflict.
-upsert
-  :: forall e es values
-   . (Entity e, ToRow values, WriteDB :> es)
-  => values
-  -- ^ Entity to insert
-  -> Vector Field
-  -- ^ Fields to replace in case of conflict
-  -> Eff es ()
-upsert entity fieldsToReplace =
-  void $ execute (upsertQuery @e fieldsToReplace) entity
 
 -- | Bulk upsert. Callers must not pass two rows with the same primary key
 -- in one batch, because `ON CONFLICT DO UPDATE` rejects a repeated key.
@@ -208,15 +195,15 @@ unliftedWithResource accessMode loggerEnv pool action = withRunInIO $ \io ->
     let logAcquisition = case resource.acquisition of
           Pool.Delayed -> Log.logInfo
           Pool.Immediate -> Log.logTrace
-    runEff $
-      Log.runLogT loggerEnv.leComponent loggerEnv.leLogger loggerEnv.leMaxLogLevel $
-        logAcquisition "Database connection acquired" $
-          object
-            [ "stripe" .= resource.stripeNumber
-            , "label" .= resource.poolLabel
-            , "available" .= resource.availableResources
-            , "time" .= resource.acquisitionTime
-            , "acquisition" .= show resource.acquisition
-            , "access_mode" .= display accessMode
-            ]
+    runEff
+      $ Log.runLogT loggerEnv.leComponent loggerEnv.leLogger loggerEnv.leMaxLogLevel
+      $ logAcquisition "Database connection acquired"
+      $ object
+        [ "stripe" .= resource.stripeNumber
+        , "label" .= resource.poolLabel
+        , "available" .= resource.availableResources
+        , "time" .= resource.acquisitionTime
+        , "acquisition" .= show resource.acquisition
+        , "access_mode" .= display accessMode
+        ]
     io $ action resource.resource

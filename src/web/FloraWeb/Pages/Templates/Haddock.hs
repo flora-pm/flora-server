@@ -86,9 +86,9 @@ htmlMarkup modResolv =
     extractModInfo name = do
       modname <- simpleParse (Text.unpack name)
       modUrl <- modResolv modname
-      pure $
-        span_ [class_ "module"] $
-          a_ [href_ modUrl] (toHtml name)
+      pure
+        $ span_ [class_ "module"]
+        $ a_ [href_ modUrl] (toHtml name)
 
     makeTable :: [TableRow FloraHTML] -> [TableRow FloraHTML] -> FloraHTML
     makeTable headers cells =

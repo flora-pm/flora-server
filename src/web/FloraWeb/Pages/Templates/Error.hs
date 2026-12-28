@@ -16,6 +16,7 @@ import RequireCallStack
 import Servant (ServerError (..))
 
 import Flora.Environment.Env (FeatureEnv)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates
 
 renderError
@@ -63,4 +64,4 @@ showError status = do
   section_ [class_ "wrapper inset-region flow flow--large"] $ do
     div_ [class_ "prose"] $ do
       p_ "Ooooops"
-    a_ [href_ "/", class_ "btn"] "Go back home"
+    a_ [href_ (Links.renderLink Links.homeLink), class_ "btn"] "Go back home"

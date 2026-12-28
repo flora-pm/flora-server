@@ -24,9 +24,9 @@ spec =
         limits 15 6 >>= assertEqual "15 connections, 6 import workers" (9, 3)
         limits 20 4 >>= assertEqual "20 connections, 4 import workers" (14, 10)
         limits 50 4 >>= assertEqual "50 connections, 4 import workers" (44, 40)
-    , testThis "rejects importWorkers below 1" $
-        assertBool . isLeft $
-          decode (poolNode 50 0)
+    , testThis "rejects importWorkers below 1"
+        $ assertBool . isLeft
+        $ decode (poolNode 50 0)
     , testThis "rejects a pool without room for one job worker" $ do
         assertBool . isLeft $ decode (poolNode (arbiterConnections + 4) 4)
         assertBool . not . isLeft $ decode (poolNode (arbiterConnections + 5) 4)

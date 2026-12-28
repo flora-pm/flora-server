@@ -32,7 +32,6 @@ import Database.PostgreSQL.Entity.Types (field)
 import Database.PostgreSQL.Simple (Only (..))
 import Database.PostgreSQL.Simple.SqlQQ (sql)
 import Database.PostgreSQL.Simple.ToRow
-import Distribution.Types.Version (Version)
 import Effectful
 import Effectful.Error.Static (Error)
 import Effectful.Error.Static qualified as Error
@@ -42,6 +41,7 @@ import Effectful.Reader.Static qualified as Reader
 import Effectful.Time (Time)
 import Log qualified
 
+import Distribution.VersionMultirange (VersionMultirange)
 import Flora.Database
 import Flora.Domain.Import.Types
 import Flora.Environment.Domain (DomainEnv (..))
@@ -148,7 +148,7 @@ updateTarballRootHash releaseId hash =
 updateTestedWith
   :: (IOE :> es, WriteDB :> es)
   => ReleaseId
-  -> Vector Version
+  -> VersionMultirange
   -> UTCTime
   -> FloraM es ()
 updateTestedWith releaseId testedCompilers timestamp =

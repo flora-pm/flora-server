@@ -1,7 +1,6 @@
 module Data.Text.HTML
   ( TextHtml
   , fromText
-  , toText
   ) where
 
 import Control.DeepSeq
@@ -43,6 +42,3 @@ instance ToField TextHtml where
 
 fromText :: Text -> TextHtml
 fromText = MkTextHtml . sanitizeBalance
-
-toText :: TextHtml -> Text
-toText (MkTextHtml t) = t

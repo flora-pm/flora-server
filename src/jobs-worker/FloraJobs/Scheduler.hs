@@ -101,9 +101,9 @@ scheduleJobs env = go 0
       | otherwise = do
           let (batch, rest) = Vector.splitAt jobBatchSize jobs
           batchInserted <-
-            ArbS.runSimpleDb env $
-              Arb.insertJobsBatch_ $
-                fmap toJobWrite (Vector.toList batch)
+            ArbS.runSimpleDb env
+              $ Arb.insertJobsBatch_
+              $ fmap toJobWrite (Vector.toList batch)
           go (inserted + batchInserted) rest
 
 metadataPasses
@@ -124,9 +124,9 @@ scheduleMissingMetadataJobs
   -> Bool
   -> m Int64
 scheduleMissingMetadataJobs env withTarballs =
-  scheduleJobs env $
-    Vector.fromList $
-      fmap ScheduleMetadata (metadataPasses withTarballs)
+  scheduleJobs env
+    $ Vector.fromList
+    $ fmap ScheduleMetadata (metadataPasses withTarballs)
 
 runMetadataPass
   :: ( IOE :> es

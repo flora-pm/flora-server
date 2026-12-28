@@ -5,7 +5,6 @@ module Flora.Model.User.Update
   , lockAccount
   , unlockAccount
   , insertUser
-  , deleteUser
   , setupTOTP
   , confirmTOTP
   , unSetTOTP
@@ -13,7 +12,6 @@ module Flora.Model.User.Update
 
 import Control.Monad
 import Database.PostgreSQL.Entity
-import Database.PostgreSQL.Simple (Only (Only))
 import Database.PostgreSQL.Simple.SqlQQ (sql)
 import Effectful
 import Effectful.Reader.Static (Reader)
@@ -64,9 +62,6 @@ unlockAccount userId = do
 
 insertUser :: (IOE :> es, WriteDB :> es) => User -> FloraM es ()
 insertUser user = void $ execute (_insert @User) user
-
-deleteUser :: (IOE :> es, WriteDB :> es) => UserId -> FloraM es ()
-deleteUser userId = void $ execute (_delete @User) (Only userId)
 
 setupTOTP
   :: (IOE :> es, Time :> es, WriteDB :> es)

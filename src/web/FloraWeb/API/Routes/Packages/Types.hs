@@ -23,6 +23,7 @@ import Distribution.Types.Version
 import GHC.TypeLits
 import Optics.Core
 
+import Distribution.VersionMultirange (pointVersions)
 import Flora.Model.Component.Types
 import Flora.Model.Package.Types
 import Flora.Model.Release.Types
@@ -68,7 +69,7 @@ toPackageDTO package release releaseComponents =
       repository = release.repository
       uploadedAt = fromJust release.uploadedAt
       flags = release.flags
-      testedWith = release.testedWith
+      testedWith = pointVersions release.testedWith
       components = fmap display releaseComponents
    in PackageDTO{..}
 

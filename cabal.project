@@ -16,9 +16,9 @@ jobs: $ncpus
 package *
   ghc-options: +RTS -I0 -RTS -finfo-table-map -fdistinct-constructor-tables -fwrite-ide-info
 
-index-state: 2026-10-30T10:16:13Z
+index-state: 2026-12-01T00:00:00Z
 
-allow-newer: hsec-tools:pandoc
+allow-newer: hsec-tools:pandoc, senbei:base
 
 constraints:
   , any.Cabal ==3.16.1.0
@@ -75,11 +75,6 @@ source-repository-package
   type: git
   location: https://github.com/flora-pm/wai-middleware-heartbeat
   tag: dc816fc335584abf3b5ef4a57be3c9c2e34ab38d
-
-source-repository-package
-  type: git
-  location: https://github.com/kleidukos/servant-effectful
-  tag: 1e574e6c0144456ee7d161a586fcc82377c9454d
 
 source-repository-package
   type: git

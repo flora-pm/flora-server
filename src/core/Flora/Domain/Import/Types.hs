@@ -18,11 +18,7 @@ import Flora.Model.Package.Types
 import Flora.Model.Release.Types
 
 data ImportError
-  = InvalidPackageName Text
-  | NoSourceRepoFound PackageName
-  | RequirementNotFound (Namespace, PackageName)
-  | CabalFileNotFound FilePath
-  | CabalFileCouldNotBeParsed FilePath
+  = CabalFileCouldNotBeParsed FilePath
   | CouldNotSelectNamespace Text PackageName
   | CouldNotFindPackageIndexForRelease ReleaseId
   | CouldNotFindPackageIndex Text
@@ -37,10 +33,6 @@ data ImportError
 
 importErrorReason :: ImportError -> Text
 importErrorReason = \case
-  InvalidPackageName{} -> "invalid-package-name"
-  NoSourceRepoFound{} -> "no-source-repo"
-  RequirementNotFound{} -> "requirement-not-found"
-  CabalFileNotFound{} -> "cabal-file-not-found"
   CabalFileCouldNotBeParsed{} -> "cabal-parse-error"
   CouldNotSelectNamespace{} -> "namespace-not-found"
   CouldNotFindPackageIndexForRelease{} -> "package-index-not-found"

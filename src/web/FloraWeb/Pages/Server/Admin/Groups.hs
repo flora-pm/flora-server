@@ -1,6 +1,5 @@
 module FloraWeb.Pages.Server.Admin.Groups where
 
-import Data.Text.Display (display)
 import Effectful
 import Effectful.Error.Static (Error)
 import Effectful.Log
@@ -9,7 +8,7 @@ import Effectful.Reader.Static qualified as Reader
 import Lucid
 import Optics.Core
 import RequireCallStack
-import Servant (HasServer (..), Headers (..), ServerError)
+import Servant (HasServer (..), ServerError)
 
 import Flora.Database
 import Flora.Environment.Domain (DomainEnv)
@@ -26,13 +25,14 @@ import Flora.Model.PackageGroupPackage.Update qualified as Update
 import Flora.Model.User
 import Flora.Monad
 import FloraWeb.Common.Auth
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Admin.Groups
 import FloraWeb.Pages.Templates
 import FloraWeb.Pages.Templates.Error
 import FloraWeb.Pages.Templates.Screens.Admin.Groups qualified as Templates
 import FloraWeb.Types
 
-server :: RequireCallStack => SessionWithCookies User -> ServerT Routes FloraEff
+server :: RequireCallStack => Session User -> ServerT Routes FloraEff
 server session =
   Routes'
     { index = indexHandler session
@@ -50,9 +50,9 @@ indexHandler
      , Reader FloraEnv :> es
      , RequireCallStack
      )
-  => SessionWithCookies User
+  => Session User
   -> Eff es (Html ())
-indexHandler (Headers session _) = do
+indexHandler session = do
   FloraEnv{pool} <- Reader.ask
   groups <- withReadOnlyPool pool Query.listPackageGroups
   templateEnv <- templateFromSession session defaultTemplateEnv
@@ -61,21 +61,21 @@ indexHandler (Headers session _) = do
 
 addGroupHandler
   :: (IOE :> es, Reader FloraEnv :> es)
-  => SessionWithCookies User
+  => Session User
   -> GroupCreationForm
   -> FloraM es CreateGroupResult
-addGroupHandler (Headers _session _) GroupCreationForm{name} = do
+addGroupHandler _session GroupCreationForm{name} = do
   FloraEnv{pool} <- Reader.ask
   packageGroup <- mkPackageGroup name
   withReadWritePool pool $ Update.insertPackageGroup packageGroup
-  pure $ GroupCreationSuccess "/admin/groups"
+  pure $ GroupCreationSuccess (Links.renderLink Links.adminGroupsLink)
 
 deleteGroupHandler
   :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es)
-  => SessionWithCookies User
+  => Session User
   -> PackageGroupId
   -> FloraM es DeleteGroupResult
-deleteGroupHandler (Headers sessionWithUser _) packageGroupId = do
+deleteGroupHandler sessionWithUser packageGroupId = do
   FloraEnv{pool} <- Reader.ask
   mGroup <- withReadOnlyPool pool $ Query.getPackageGroupById packageGroupId
   case mGroup of
@@ -99,11 +99,11 @@ deleteGroupHandler (Headers sessionWithUser _) packageGroupId = do
 
 addPackageToGroupHandler
   :: (Error ServerError :> es, IOE :> es, Reader DomainEnv :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, RequireCallStack)
-  => SessionWithCookies User
+  => Session User
   -> PackageGroupId
   -> AddPackageToGroupForm
   -> FloraM es AddPackageToGroupResult
-addPackageToGroupHandler (Headers sessionWithUser _) packageGroupId (AddPackageToGroupForm namespace packageName) = do
+addPackageToGroupHandler sessionWithUser packageGroupId (AddPackageToGroupForm namespace packageName) = do
   FloraEnv{pool} <- Reader.ask
   group <- guardThatPackageGroupExists packageGroupId $ const (web404 sessionWithUser)
   mPackage <- withReadOnlyPool pool $ Query.getPackageByNamespaceAndName namespace packageName
@@ -119,14 +119,14 @@ addPackageToGroupHandler (Headers sessionWithUser _) packageGroupId (AddPackageT
     Just package -> do
       packageGroupPackage <- mkPackageGroupPackage package.packageId packageGroupId
       withReadWritePool pool $ Update.addPackageToPackageGroup packageGroupPackage
-      pure $ PackageAddedToGroupSuccess ("/admin/groups/" <> display packageGroupId)
+      pure $ PackageAddedToGroupSuccess (Links.renderLink (Links.adminGroupLink packageGroupId))
 
 showGroupHandler
   :: (Error ServerError :> es, IOE :> es, Reader DomainEnv :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, RequireCallStack)
-  => SessionWithCookies User
+  => Session User
   -> PackageGroupId
   -> FloraM es (Html ())
-showGroupHandler (Headers session _) packageGroupId = do
+showGroupHandler session packageGroupId = do
   FloraEnv{pool} <- Reader.ask
   group <- guardThatPackageGroupExists packageGroupId $ const (web404 session)
   packages <- withReadOnlyPool pool $ Query.listPackageGroupPackages packageGroupId
@@ -136,11 +136,11 @@ showGroupHandler (Headers session _) packageGroupId = do
 
 removePackageFromGroupHandler
   :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, RequireCallStack)
-  => SessionWithCookies User
+  => Session User
   -> PackageGroupId
   -> PackageId
   -> FloraM es RemovePackageFromGroupResult
-removePackageFromGroupHandler (Headers sessionWithUser _) groupId packageId = do
+removePackageFromGroupHandler sessionWithUser groupId packageId = do
   FloraEnv{pool} <- Reader.ask
   mGroup <- withReadOnlyPool pool $ Query.getPackageGroupById groupId
   case mGroup of

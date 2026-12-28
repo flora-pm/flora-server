@@ -16,19 +16,20 @@
 -- If and when that package is fully imported later, we complete its data and change its status to "fully imported" without
 -- altering its id.
 module Flora.Domain.Import.Package
-  ( versionList
-  , newUploaderCache
+  ( newUploaderCache
   , persistImportOutput
   , parseString
   , extractPackageDataFromCabal
   , chooseNamespace
   , flattenCondTree
+  , extractTestedWith
   ) where
 
 import Control.Applicative ((<|>))
 import Control.DeepSeq (force)
 import Control.Exception ()
 import Data.ByteString qualified as BS
+import Data.List qualified as List
 import Data.List.NonEmpty qualified as NE
 import Data.Maybe as Maybe
 import Data.MemCache (MemCache)
@@ -48,11 +49,12 @@ import Distribution.Compiler (CompilerFlavor (..))
 import Distribution.Fields.ParseResult
 import Distribution.PackageDescription hiding (PackageId, PackageName)
 import Distribution.PackageDescription qualified as Cabal
+import Distribution.Pretty (prettyShow)
 import Distribution.Types.BuildInfo.Lens qualified as L
 import Distribution.Types.PackageDescription ()
+import Distribution.Utils.Path (getSymbolicPath)
 import Distribution.Utils.ShortText (fromShortText)
-import Distribution.Version (Version, VersionRange, withinRange)
-import Distribution.Version qualified as Version
+import Distribution.Version (VersionRange, noVersion, unionVersionRanges)
 import Effectful
 import Effectful.Error.Static (Error)
 import Effectful.Error.Static qualified as Error
@@ -64,7 +66,9 @@ import GHC.List (List)
 import Log
 import Optics.Core
 import RequireCallStack
+import System.FilePath qualified as FilePath
 
+import Distribution.VersionMultirange (VersionMultirange, fromVersionRange)
 import Flora.Database
 import Flora.Domain.Category.Normalise
 import Flora.Domain.Import.Package.Types
@@ -82,10 +86,8 @@ import Flora.Model.PackageUploader.Update qualified as Update
 import Flora.Model.Release (deterministicReleaseId)
 import Flora.Model.Release.Types
 import Flora.Model.Release.Update qualified as Update
-import Flora.Model.Requirement
-  ( Requirement (..)
-  , deterministicRequirementId
-  )
+import Flora.Model.Requirement (Requirement (..), deterministicRequirementId)
+import Flora.Model.SystemLibrary.Types
 import Flora.Monad
 
 flattenCondTree
@@ -111,68 +113,6 @@ flattenCondBranchAcc condAcc (CondBranch cond ifTrue maybeIfFalse) =
   let ifTrue' = flattenCondTreeAcc ((`cAnd` cond) <$> condAcc <|> Just cond) ifTrue
       ifFalse' = flattenCondTreeAcc ((`cAnd` cNot cond) <$> condAcc <|> Just (cNot cond)) =<< maybeToList maybeIfFalse
    in ifTrue' ++ ifFalse'
-
-versionList :: Set Version
-versionList =
-  Set.fromList
-    [ Version.mkVersion [9, 12, 2]
-    , Version.mkVersion [9, 12, 1]
-    , Version.mkVersion [9, 10, 3]
-    , Version.mkVersion [9, 10, 2]
-    , Version.mkVersion [9, 10, 1]
-    , Version.mkVersion [9, 8, 4]
-    , Version.mkVersion [9, 8, 3]
-    , Version.mkVersion [9, 8, 2]
-    , Version.mkVersion [9, 8, 1]
-    , Version.mkVersion [9, 6, 7]
-    , Version.mkVersion [9, 6, 6]
-    , Version.mkVersion [9, 6, 5]
-    , Version.mkVersion [9, 6, 4]
-    , Version.mkVersion [9, 6, 3]
-    , Version.mkVersion [9, 6, 2]
-    , Version.mkVersion [9, 6, 1]
-    , Version.mkVersion [9, 4, 8]
-    , Version.mkVersion [9, 4, 7]
-    , Version.mkVersion [9, 4, 6]
-    , Version.mkVersion [9, 4, 5]
-    , Version.mkVersion [9, 4, 4]
-    , Version.mkVersion [9, 4, 3]
-    , Version.mkVersion [9, 4, 2]
-    , Version.mkVersion [9, 4, 1]
-    , Version.mkVersion [9, 2, 8]
-    , Version.mkVersion [9, 2, 7]
-    , Version.mkVersion [9, 2, 6]
-    , Version.mkVersion [9, 2, 5]
-    , Version.mkVersion [9, 2, 4]
-    , Version.mkVersion [9, 2, 3]
-    , Version.mkVersion [9, 2, 2]
-    , Version.mkVersion [9, 2, 1]
-    , Version.mkVersion [9, 0, 2]
-    , Version.mkVersion [9, 0, 1]
-    , Version.mkVersion [8, 10, 7]
-    , Version.mkVersion [8, 10, 6]
-    , Version.mkVersion [8, 10, 5]
-    , Version.mkVersion [8, 10, 4]
-    , Version.mkVersion [8, 10, 3]
-    , Version.mkVersion [8, 10, 2]
-    , Version.mkVersion [8, 10, 1]
-    , Version.mkVersion [8, 8, 4]
-    , Version.mkVersion [8, 8, 3]
-    , Version.mkVersion [8, 8, 2]
-    , Version.mkVersion [8, 8, 1]
-    , Version.mkVersion [8, 6, 5]
-    , Version.mkVersion [8, 6, 4]
-    , Version.mkVersion [8, 6, 3]
-    , Version.mkVersion [8, 6, 2]
-    , Version.mkVersion [8, 6, 1]
-    , Version.mkVersion [8, 4, 4]
-    , Version.mkVersion [8, 4, 3]
-    , Version.mkVersion [8, 4, 2]
-    , Version.mkVersion [8, 4, 1]
-    , Version.mkVersion [8, 2, 2]
-    , Version.mkVersion [8, 0, 2]
-    , Version.mkVersion [7, 10, 3]
-    ]
 
 parseString
   :: (Error ImportError :> es, Log :> es)
@@ -213,16 +153,23 @@ persistImportOutput pool allCategories (ImportOutput package categories release 
     [ "package_name" .= package.name
     , "version" .= release.version
     ]
-    $ withReadWritePool pool
     $ do
-      Update.upsertPackageWithDependencies package (fmap (.package) dependencies)
-      Update.bulkAddToCategory package.packageId packageCategoryIds
-      Update.upsertRelease package release
-      Update.upsertPackageComponents componentsList
-      Update.bulkUpsertRequirements (fmap (.requirement) dependencies)
+      systemRequirements <-
+        traverse
+          (\d -> mkSystemRequirement d.packageComponentId d.library.systemLibraryId d.requirement d.condition)
+          systemDependencies
+      withReadWritePool pool $ do
+        Update.upsertPackageWithDependencies package (fmap (.package) dependencies)
+        Update.bulkAddToCategory package.packageId packageCategoryIds
+        Update.upsertRelease package release
+        Update.upsertPackageComponents componentsList
+        Update.bulkUpsertRequirements (fmap (.requirement) dependencies)
+        Update.bulkUpsertSystemLibraries (fmap (.library) systemDependencies)
+        Update.bulkUpsertSystemRequirements systemRequirements
   where
-    componentsList = NE.toList $ fmap fst components
-    dependencies = foldMap snd components
+    componentsList = NE.toList $ fmap (.component) components
+    dependencies = foldMap (.haskellDependencies) components
+    systemDependencies = foldMap (.systemDependencies) components
     packageCategoryIds =
       Maybe.mapMaybe
         (\name -> (.categoryId) <$> Vector.find (\c -> c.name == name) allCategories)
@@ -284,6 +231,21 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , deprecationInfo = Nothing
               }
 
+      let findDocumentPath :: [Text] -> [Text] -> Maybe Text
+          findDocumentPath baseNames extensions =
+            (fmap getSymbolicPath packageDesc.extraDocFiles <> fmap getSymbolicPath packageDesc.extraSrcFiles)
+              & List.find hasKnownName
+              & fmap pack
+            where
+              hasKnownName :: FilePath -> Bool
+              hasKnownName entry =
+                FilePath.takeDirectory entry == "."
+                  && lowered (FilePath.takeBaseName entry) `elem` baseNames
+                  && lowered (FilePath.takeExtension entry) `elem` extensions
+              lowered :: FilePath -> Text
+              lowered = Text.toLower . pack
+          readmePath = findDocumentPath ["readme"] ["", ".txt", ".html", ".md", ".markdown"]
+          changelogPath = findDocumentPath ["news", "changelog", "change_log", "changes"] ["", ".txt", ".md", ".markdown"]
       let release =
             Release
               { releaseId
@@ -309,40 +271,42 @@ extractPackageDataFromCabal pool uploaderIds packageIndex indexPackages uploadTi
               , synopsis = display packageDesc.synopsis
               , description = display packageDesc.description
               , flags = ReleaseFlags flags
-              , testedWith = getVersions . extractTestedWith . Vector.fromList $ packageDesc.testedWith
+              , testedWith = extractTestedWith packageDesc.testedWith
               , deprecated = Nothing
               , revisedAt = Nothing
               , buildType = packageBuildType
               , uploaderId = mPackageUploaderId
+              , readmePath
+              , changelogPath
               }
 
-      let extractCondTreeComponent' :: L.HasBuildInfo component => ComponentType -> Text -> CondTree ConfVar c component -> (PackageComponent, List ImportDependency)
+      let extractCondTreeComponent' :: L.HasBuildInfo component => ComponentType -> Text -> CondTree ConfVar c component -> ComponentWithDependencies
           extractCondTreeComponent' = extractCondTreeComponent package indexPackages release
 
-          lib :: [(PackageComponent, [ImportDependency])]
+          lib :: [ComponentWithDependencies]
           lib = extractCondTreeComponent' Component.Library (display package.name) <$> maybeToList genericDesc.condLibrary
 
-          subLibs :: [(PackageComponent, [ImportDependency])]
+          subLibs :: [ComponentWithDependencies]
           subLibs =
             (\(compName, subLibrary) -> extractCondTreeComponent' Component.Library (display compName) subLibrary)
               <$> genericDesc.condSubLibraries
 
-          foreignLibs :: [(PackageComponent, [ImportDependency])]
+          foreignLibs :: [ComponentWithDependencies]
           foreignLibs =
             (\(compName, fLib) -> extractCondTreeComponent' Component.ForeignLib (display compName) fLib)
               <$> genericDesc.condForeignLibs
 
-          executables :: [(PackageComponent, [ImportDependency])]
+          executables :: [ComponentWithDependencies]
           executables =
             (\(compName, exe) -> extractCondTreeComponent' Component.Executable (display compName) exe)
               <$> genericDesc.condExecutables
 
-          testSuites :: [(PackageComponent, [ImportDependency])]
+          testSuites :: [ComponentWithDependencies]
           testSuites =
             (\(compName, testSuite) -> extractCondTreeComponent' Component.TestSuite (display compName) testSuite)
               <$> genericDesc.condTestSuites
 
-          benchmarks :: [(PackageComponent, [ImportDependency])]
+          benchmarks :: [ComponentWithDependencies]
           benchmarks =
             (\(compName, benchmark) -> extractCondTreeComponent' Component.Benchmark (display compName) benchmark)
               <$> genericDesc.condBenchmarks
@@ -368,9 +332,9 @@ determinePackageUploaderId
   -> Text
   -> Eff es PackageUploaderId
 determinePackageUploaderId pool uploaderIds packageIndexId username =
-  MemCache.fetch_ uploaderIds username $
-    withReadWritePool pool $
-      Update.getOrInsertPackageUploader username packageIndexId
+  MemCache.fetch_ uploaderIds username
+    $ withReadWritePool pool
+    $ Update.getOrInsertPackageUploader username packageIndexId
 
 extractCondTreeComponent
   :: L.HasBuildInfo component
@@ -381,7 +345,7 @@ extractCondTreeComponent
   -> Text
   -- ^ component name
   -> CondTree ConfVar c component
-  -> (PackageComponent, List ImportDependency)
+  -> ComponentWithDependencies
 extractCondTreeComponent
   package
   indexPackages
@@ -389,13 +353,17 @@ extractCondTreeComponent
   componentType
   componentName
   conditionalComp =
-    ( mkPackageComponent componentType componentName release
-    , mkImportDependencies
-        package
-        indexPackages
-        (mkComponentId componentType componentName release)
-        conditionalComp
-    )
+    let (haskellDependencies, systemDependencies) =
+          mkAllDependencies
+            package
+            indexPackages
+            (mkComponentId componentType componentName release)
+            conditionalComp
+     in ComponentWithDependencies
+          { component = mkPackageComponent componentType componentName release
+          , haskellDependencies
+          , systemDependencies
+          }
 
 getLibName :: PackageName -> LibraryName -> Text
 getLibName pname LMainLibName = display pname
@@ -408,14 +376,14 @@ mkPackageComponent componentType componentName release =
       componentId = deterministicComponentId releaseId canonicalForm
    in PackageComponent componentId releaseId canonicalForm
 
-mkImportDependency
+mkHaskellDependency
   :: Package
   -> Vector (Text, Set PackageName)
   -> ComponentId
   -> Maybe (Condition ConfVar)
   -> Cabal.Dependency
-  -> Maybe ImportDependency
-mkImportDependency package indexPackages packageComponentId cond (Cabal.Dependency depName versionRange libs) = do
+  -> Maybe HaskellDependency
+mkHaskellDependency package indexPackages packageComponentId cond (Cabal.Dependency depName versionRange libs) = do
   let name = depName & unPackageName & pack & PackageName
   namespace <- chooseNamespace name indexPackages
   let packageId = deterministicPackageId namespace name
@@ -433,7 +401,36 @@ mkImportDependency package indexPackages packageComponentId cond (Cabal.Dependen
           , components = Vector.fromList $ NESet.toList $ NESet.map (getLibName name) libs
           , condition = cond
           }
-   in Just (ImportDependency{package = dependencyPackage, requirement})
+   in Just (HaskellDependency{package = dependencyPackage, requirement})
+
+mkPkgconfigDependency
+  :: ComponentId
+  -> Maybe (Condition ConfVar)
+  -> Cabal.PkgconfigDependency
+  -> SystemDependency
+mkPkgconfigDependency packageComponentId cond (Cabal.PkgconfigDependency pcDepName pcVersionRange) =
+  mkSystemDependency packageComponentId cond PkgConfig name versionRange
+  where
+    name = pcDepName & unPkgconfigName & pack & SystemLibraryName
+    versionRange = case pcVersionRange of
+      PcAnyVersion -> Nothing
+      range -> Just (pack $ prettyShow range)
+
+mkSystemDependency
+  :: ComponentId
+  -> Maybe (Condition ConfVar)
+  -> SystemLibraryKind
+  -> SystemLibraryName
+  -> Maybe Text
+  -- ^ Version range
+  -> SystemDependency
+mkSystemDependency packageComponentId condition kind name requirement =
+  SystemDependency
+    { library = SystemLibrary{systemLibraryId = deterministicSystemLibraryId kind name, kind, name}
+    , packageComponentId
+    , requirement
+    , condition
+    }
 
 mkComponentId
   :: ComponentType
@@ -445,18 +442,26 @@ mkComponentId componentType componentName release =
       releaseId = release.releaseId
    in deterministicComponentId releaseId canonicalForm
 
-mkImportDependencies
+mkAllDependencies
   :: L.HasBuildInfo component
   => Package
   -> Vector (Text, Set PackageName)
   -> ComponentId
   -> CondTree ConfVar c component
-  -> [ImportDependency]
-mkImportDependencies package indexPackages packageComponentId comp =
-  let conditionalDeps :: [(Maybe (Condition ConfVar), [Dependency])]
-      conditionalDeps = fmap (L.view L.targetBuildDepends) <$> flattenCondTree comp
-      mkImportDependency' = mkImportDependency package indexPackages packageComponentId
-   in (\(cond, deps) -> mkImportDependency' cond `mapMaybe` deps) =<< conditionalDeps
+  -> ([HaskellDependency], [SystemDependency])
+mkAllDependencies package indexPackages packageComponentId comp =
+  foldMap dependenciesOf (flattenCondTree comp)
+  where
+    dependenciesOf (cond, buildInfo) =
+      let haskellDependencies = mapMaybe (mkHaskellDependency' cond) (L.view L.targetBuildDepends buildInfo)
+          systemDependencies =
+            map (mkPkgconfigDependency packageComponentId cond) (L.view L.pkgconfigDepends buildInfo)
+              <> map (mkNamedDependency cond ExtraLibrary) (L.view L.extraLibs buildInfo)
+              <> map (mkNamedDependency cond Framework . getSymbolicPath) (L.view L.frameworks buildInfo)
+       in (haskellDependencies, systemDependencies)
+    mkHaskellDependency' = mkHaskellDependency package indexPackages packageComponentId
+    mkNamedDependency cond kind name =
+      mkSystemDependency packageComponentId cond kind (SystemLibraryName $ pack name) Nothing
 
 getRepoURL :: PackageName -> List Cabal.SourceRepo -> Vector Text
 getRepoURL _ [] = Vector.empty
@@ -477,20 +482,7 @@ isPackageInSet packageName (indexName, indexPackages)
   | packageName `Set.member` indexPackages = Just (Namespace indexName)
   | otherwise = Nothing
 
-extractTestedWith :: Vector (CompilerFlavor, VersionRange) -> Vector VersionRange
-extractTestedWith testedWithVector =
-  testedWithVector
-    & Vector.filter (\(flavour, _) -> flavour == GHC)
-    & Vector.filter (\(_, versionRange) -> any (`withinRange` versionRange) versionList)
-    & Vector.map snd
-
-getVersions :: Vector VersionRange -> Vector Version
-getVersions supportedCompilers =
-  foldMap
-    (\version -> Vector.foldMap (checkVersion version) supportedCompilers)
-    versionList
-checkVersion :: Version -> VersionRange -> Vector Version
-checkVersion version versionRange =
-  if version `withinRange` versionRange
-    then Vector.singleton version
-    else Vector.empty
+extractTestedWith :: [(CompilerFlavor, VersionRange)] -> VersionMultirange
+extractTestedWith testedWith =
+  fromVersionRange $
+    foldr unionVersionRanges noVersion [versionRange | (GHC, versionRange) <- testedWith]

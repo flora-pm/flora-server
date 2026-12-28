@@ -15,7 +15,7 @@ import Lucid
 import Optics.Core
 import RequireCallStack
 import Sel.HMAC.SHA256 qualified as HMAC
-import Servant (HasServer (..), Headers (..))
+import Servant (HasServer (..))
 
 import Flora.Database
 import Flora.Environment.Env
@@ -25,6 +25,7 @@ import Flora.Monad
 import Flora.QRCode qualified as QRCode
 import FloraWeb.Common.Auth.TwoFactor qualified as TwoFactor
 import FloraWeb.Common.Utils (redirect)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Settings
 import FloraWeb.Pages.Templates (render)
 import FloraWeb.Pages.Templates.Screens.Settings qualified as Settings
@@ -42,24 +43,24 @@ server =
     , deleteTwoFactorSetup = deleteTwoFactorSetupHandler
     }
 
-userSettingsHandler :: (IOE :> es, Reader FeatureEnv :> es) => SessionWithCookies User -> FloraM es (Html ())
-userSettingsHandler (Headers session _) = do
+userSettingsHandler :: (IOE :> es, Reader FeatureEnv :> es) => Session User -> FloraM es (Html ())
+userSettingsHandler session = do
   let user = session.user
   templateEnv' <- templateFromSession session defaultTemplateEnv
   let templateEnv =
         templateEnv'
           & #title
-          .~ "Account settings"
+            .~ "Account settings"
   render templateEnv $
-    Settings.dashboard session.sessionId user
+    Settings.dashboard user
 
-userSecuritySettingsHandler :: (IOE :> es, Reader FeatureEnv :> es) => SessionWithCookies User -> FloraM es (Html ())
-userSecuritySettingsHandler (Headers session _) = do
+userSecuritySettingsHandler :: (IOE :> es, Reader FeatureEnv :> es) => Session User -> FloraM es (Html ())
+userSecuritySettingsHandler session = do
   templateEnv' <- templateFromSession session defaultTemplateEnv
   let templateEnv =
         templateEnv'
           & #title
-          .~ "Security settings"
+            .~ "Security settings"
   render
     templateEnv
     Settings.securitySettings
@@ -69,21 +70,20 @@ getTwoFactorSettingsHandler
      , Reader FeatureEnv :> es
      , Time :> es
      )
-  => SessionWithCookies User
+  => Session User
   -> FloraM es (Html ())
-getTwoFactorSettingsHandler (Headers session _) = do
+getTwoFactorSettingsHandler session = do
   let user = session.user
-  FloraEnv{domain, pool} <- getEnv session
   templateEnv' <- templateFromSession session defaultTemplateEnv
   let templateEnv =
         templateEnv'
           & #title
-          .~ "Security settings"
+            .~ "Security settings"
   case user.totpKey of
     Nothing -> do
       userKey <- liftIO HMAC.newAuthenticationKey
-      withReadWritePool pool $ Update.setupTOTP user.userId userKey
-      let uri = TwoFactor.uriFromKey domain user.email userKey
+      withReadWritePool session.floraEnv.pool $ Update.setupTOTP user.userId userKey
+      let uri = TwoFactor.uriFromKey session.floraEnv.domain user.email userKey
       let qrCode =
             QRCode.generateQRCode uri
               & Text.decodeUtf8
@@ -95,7 +95,7 @@ getTwoFactorSettingsHandler (Headers session _) = do
       if user.totpEnabled
         then render templateEnv Settings.twoFactorSettingsRemove
         else do
-          let uri = TwoFactor.uriFromKey domain user.email userKey
+          let uri = TwoFactor.uriFromKey session.floraEnv.domain user.email userKey
           let qrCode =
                 QRCode.generateQRCode uri
                   & Text.decodeUtf8
@@ -111,28 +111,28 @@ postTwoFactorSetupHandler
      , Reader FloraEnv :> es
      , Time :> es
      )
-  => SessionWithCookies User
+  => Session User
   -> TwoFactorConfirmationForm
   -> FloraM es TwoFactorSetupResult
-postTwoFactorSetupHandler (Headers session _) TwoFactorConfirmationForm{code = userCode} = do
+postTwoFactorSetupHandler session TwoFactorConfirmationForm{code = userCode} = do
   FloraEnv{pool} <- Reader.ask
   let user = session.user
   templateEnv' <- templateFromSession session defaultTemplateEnv
   case user.totpKey of
-    Nothing -> pure $ TwoFactorSetupNotEnabled "/settings/security/two-factor"
+    Nothing -> pure $ TwoFactorSetupNotEnabled (Links.renderLink Links.twoFactorSettingsLink)
     Just userKey -> do
       validated <- liftIO $ TwoFactor.validateTOTP userKey userCode
       if validated
         then do
           withReadWritePool pool $ Update.confirmTOTP user.userId
-          pure $ TwoFactorSetupSuccess "/settings/security/two-factor"
+          pure $ TwoFactorSetupSuccess (Links.renderLink Links.twoFactorSettingsLink)
         else do
           let templateEnv =
                 templateEnv'
                   & #title
-                  .~ "Security settings"
+                    .~ "Security settings"
                   & #flashError
-                  ?~ mkError "Code validation failed, please retry"
+                    ?~ mkError "Code validation failed, please retry"
           let uri = TwoFactor.uriFromKey "localhost" user.email userKey
           let qrCode =
                 QRCode.generateQRCode uri
@@ -144,9 +144,9 @@ postTwoFactorSetupHandler (Headers session _) TwoFactorConfirmationForm{code = u
                 (Base32.encodeBase32Unpadded $ HMAC.unsafeAuthenticationKeyToBinary userKey)
           pure $ TwoFactorSetupFailure body
 
-deleteTwoFactorSetupHandler :: (IOE :> es, Reader FloraEnv :> es, Time :> es) => SessionWithCookies User -> FloraM es DeleteTwoFactorSetupResponse
-deleteTwoFactorSetupHandler (Headers session _) = do
+deleteTwoFactorSetupHandler :: (IOE :> es, Reader FloraEnv :> es, Time :> es) => Session User -> FloraM es DeleteTwoFactorSetupResponse
+deleteTwoFactorSetupHandler session = do
   FloraEnv{pool} <- Reader.ask
   let user = session.user
   withReadWritePool pool $ Update.unSetTOTP user.userId
-  pure $ redirect "/settings/security"
+  pure $ redirect (Links.renderLink Links.securitySettingsLink)

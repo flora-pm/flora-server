@@ -41,8 +41,8 @@ server arbiterConfig =
     , notFound = serveNotFound
     }
 
-homeHandler :: RequireCallStack => Headers ls (Session (Maybe User)) -> FloraEff (Html ())
-homeHandler (Headers session _) = do
+homeHandler :: RequireCallStack => Session (Maybe User) -> FloraEff (Html ())
+homeHandler session = do
   FloraEnv{pool} <- Reader.ask
   templateDefaults <- templateFromSession session defaultTemplateEnv
   let templateEnv = templateDefaults & #displayNavbarSearch .~ False
@@ -53,14 +53,14 @@ homeHandler (Headers session _) = do
   render templateEnv $
     Home.show packageCount now latestReleases latestPackages
 
-aboutHandler :: SessionWithCookies (Maybe User) -> FloraEff (Html ())
-aboutHandler (Headers session _) = do
+aboutHandler :: Session (Maybe User) -> FloraEff (Html ())
+aboutHandler session = do
   templateDefaults <- templateFromSession session defaultTemplateEnv
   let (templateEnv :: TemplateEnv) =
         templateDefaults
           & #activeElements
-          % #aboutNav
-          .~ True
+            % #aboutNav
+            .~ True
   render
     templateEnv
       { title = "About — Flora.pm"
@@ -68,5 +68,5 @@ aboutHandler (Headers session _) = do
       }
     Home.about
 
-serveNotFound :: RequireCallStack => SessionWithCookies (Maybe User) -> FloraEff (Html ())
-serveNotFound (Headers session _) = web404 session
+serveNotFound :: RequireCallStack => Session (Maybe User) -> FloraEff (Html ())
+serveNotFound session = web404 session

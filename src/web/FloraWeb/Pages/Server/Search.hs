@@ -8,7 +8,7 @@ import Effectful.Time
 import Effectful.Time qualified as Time
 import Lucid (Html)
 import RequireCallStack
-import Servant (Headers (..), ServerT)
+import Servant (ServerT)
 
 import Data.Positive
 import Flora.Domain.Search (SearchAction (..))
@@ -25,7 +25,7 @@ import FloraWeb.Pages.Templates.Screens.Search qualified as Search
 import FloraWeb.Session
 import FloraWeb.Types (FloraEff)
 
-server :: RequireCallStack => SessionWithCookies (Maybe User) -> ServerT Routes FloraEff
+server :: RequireCallStack => Session (Maybe User) -> ServerT Routes FloraEff
 server s =
   Routes'
     { displaySearch = searchHandler s
@@ -39,9 +39,9 @@ searchHandler
      , RequireCallStack
      , Time :> es
      )
-  => SessionWithCookies (Maybe User) -> Maybe Text -> Maybe (Positive Word) -> FloraM es (Html ())
+  => Session (Maybe User) -> Maybe Text -> Maybe (Positive Word) -> FloraM es (Html ())
 searchHandler s Nothing pageParam = searchHandler s (Just "") pageParam
-searchHandler (Headers session _) (Just searchString) pageParam = do
+searchHandler session (Just searchString) pageParam = do
   let pageNumber = pageParam ?: PositiveUnsafe 1
   now <- Time.currentTime
   templateDefaults <- templateFromSession session defaultTemplateEnv

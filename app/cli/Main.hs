@@ -1,6 +1,7 @@
 module Main where
 
 import Codec.Compression.GZip qualified as GZip
+import Control.Monad (unless)
 import Control.Monad.Extra (forM_)
 import Data.Bifunctor
 import Data.ByteString.Lazy.Char8 qualified as BSL
@@ -71,7 +72,6 @@ data Options = Options
 data Command
   = Provision ProvisionTarget
   | CreateUser UserCreationOptions
-  | GenDesignSystemComponents
   | ImportIndex FilePath Text
   | ProvisionRepository Text Text Text
   | ImportPackageTarball PackageName Version FilePath
@@ -183,9 +183,6 @@ parseCreateUser =
             <*> switch (long "can-login" <> help "The user can log in")
         )
 
-parseGenDesignSystem :: Parser Command
-parseGenDesignSystem = pure GenDesignSystemComponents
-
 parseImportIndex :: Parser Command
 parseImportIndex =
   ImportIndex
@@ -264,9 +261,7 @@ runCommand _ (CreateUser opts) = do
         then
           addAdmin AdminCreationForm{username = opts.username, email = opts.email, password}
             >>= \admin ->
-              if opts.canLogin
-                then pure ()
-                else withReadWritePool pool $ lockAccount admin.userId
+              unless opts.canLogin $ withReadWritePool pool $ lockAccount admin.userId
         else do
           templateUser <- mkUser UserCreationForm{username = opts.username, email = opts.email, password}
           let user = if opts.canLogin then templateUser else templateUser & #userFlags % #canLogin .~ False

@@ -8,7 +8,6 @@ import Control.Exception (bracket)
 import Control.Exception.Backtrace
 import Control.Exception.Safe qualified as Safe
 import Control.Monad (void, when)
-import Control.Monad.Except qualified as Except
 import Data.Aeson
 import Data.Maybe (isJust)
 import Data.Pool qualified as Pool
@@ -16,14 +15,16 @@ import Data.Text qualified as Text
 import Data.Text.Display (display)
 import Effectful
 import Effectful.Concurrent
-import Effectful.Error.Static (prettyCallStack, runErrorNoCallStack, runErrorWith)
+import Effectful.Error.Static (catchError, prettyCallStack, runErrorNoCallStack, throwError)
 import Effectful.Fail (runFailIO)
 import Effectful.FileSystem
 import Effectful.Log
 import Effectful.Log qualified as Log
 import Effectful.Prometheus
-import Effectful.Reader.Static (runReader)
+import Effectful.Reader.Static
+import Effectful.Servant.Server qualified as EffServant
 import Effectful.Time (runTime)
+import Effectful.Wai qualified as EffWai
 import Log
 import Network.HTTP.Types (notFound404)
 import Network.Wai.Handler.Warp
@@ -43,10 +44,8 @@ import Prometheus.Servant qualified as P
 import RequireCallStack
 import Sel
 import Servant
-  ( Application
-  , Context (..)
+  ( Context (..)
   , ErrorFormatters
-  , Handler
   , NotFoundErrorFormatter
   , Proxy (Proxy)
   , ServerError (..)
@@ -55,11 +54,11 @@ import Servant
   , err404
   , notFoundErrorFormatter
   , serveDirectoryWebApp
-  , serveWithContextT
   )
 import Servant.OpenApi
 import Servant.Server.Generic (AsServerT)
 import System.Info qualified as System
+import Text.XML qualified as XML
 
 import Arbiter.Servant.Orphans ()
 import Flora.Debug.ThreadDump (installThreadDumpHandler, labelCurrentThread)
@@ -84,6 +83,7 @@ import FloraWeb.Common.Auth
 import FloraWeb.Common.OpenSearch
 import FloraWeb.Common.ThreadLabel (labelRequestThread)
 import FloraWeb.Feed.Server qualified as Feed
+import FloraWeb.Links qualified as Links
 import FloraWeb.LiveReload qualified as LiveReload
 import FloraWeb.Pages.Server qualified as Pages
 import FloraWeb.Pages.Templates (defaultTemplateEnv, defaultsToEnv)
@@ -133,20 +133,6 @@ shutdownFlora env =
   liftIO $
     Pool.destroyAllResources env.pool
 
-logException
-  :: DeploymentEnv
-  -> Logger
-  -> Safe.SomeException
-  -> IO ()
-logException floraEnv logger exception =
-  runEff
-    . runTime
-    . Log.runLog
-      ("flora-server-" <> display floraEnv)
-      logger
-      defaultLogLevel
-    $ Log.logAttention "Jobs runner crashed " (show exception)
-
 runServer
   :: ( Concurrent :> es
      , IOE :> es
@@ -166,8 +152,6 @@ runServer appLogger floraEnv = do
         if floraEnv.mltp.prometheusEnabled
           then WaiMetrics.prometheus WaiMetrics.def
           else id
-  let webEnv = WebEnv floraEnv
-  webEnvStore <- liftIO $ newWebEnvStore webEnv
   reloadChannel <- liftIO newBroadcastTChanIO
   when (floraEnv.environment == Development) $
     void $
@@ -180,7 +164,7 @@ runServer appLogger floraEnv = do
   let connectionInfo = floraEnv.config.connectionInfo
   arbiterEnv <- ArbSimple.createSimpleEnv (Proxy @JobQueues) (toConnString connectionInfo) "public"
   arbiterConfig <- liftIO $ ArbS.createArbiterServer (ArbSimple.runSimpleDb arbiterEnv)
-  let server = mkServer arbiterConfig appLogger webEnvStore floraEnv reloadChannel
+  let server = mkServer arbiterConfig appLogger floraEnv reloadChannel
   let warpSettings =
         setPort (fromIntegral floraEnv.httpPort) $
           setOnException
@@ -191,28 +175,38 @@ runServer appLogger floraEnv = do
                 floraEnv.mltp.sentryDSN
             )
             defaultSettings
-  withEffToIO (ConcUnlift Persistent Unlimited) $ \_runInIO ->
-    runSettings warpSettings
-      $ labelRequestThread
-        . heartbeatMiddleware
-        . loggingMiddleware
-        . const
-      $ P.prometheusMiddleware P.defaultMetrics (Proxy @ServerRoutes)
-      $ prometheusMiddleware server
+  withEffToIO
+    (ConcUnlift Persistent Unlimited)
+    ( \runInIO ->
+        EffWai.unliftApplication runInIO server
+          & prometheusMiddleware
+          & P.prometheusMiddleware P.defaultMetrics (Proxy @ServerRoutes)
+          & const
+          & loggingMiddleware
+          & heartbeatMiddleware
+          & labelRequestThread
+          & runSettings warpSettings
+    )
+    & Log.runLog ("flora-server-" <> display floraEnv.environment) appLogger defaultLogLevel
+    & runConcurrent
+    & runPrometheusMetrics floraEnv.metrics
+    & runReader floraEnv.domainEnv
+    & runReader floraEnv
+    & runEff
+    & liftIO
 
 mkServer
   :: RequireCallStack
   => AdminArbiterConfig
   -> Logger
-  -> WebEnvStore
   -> FloraEnv
   -> TChan ()
-  -> Application
-mkServer arbiterConfig logger webEnvStore floraEnv reloadChannel =
-  serveWithContextT
+  -> EffWai.Application ServerEffects
+mkServer arbiterConfig logger floraEnv reloadChannel =
+  EffServant.serveWithContextT
     (Proxy @ServerRoutes)
     (genAuthServerContext logger floraEnv)
-    (naturalTransform floraEnv logger webEnvStore)
+    (naturalTransform floraEnv)
     (floraServer arbiterConfig floraEnv.environment reloadChannel)
 
 floraServer
@@ -225,46 +219,40 @@ floraServer arbiterConfig environment reloadChannel =
   Routes
     { assets = serveDirectoryWebApp "./static"
     , feed = Feed.server
-    , openSearch = openSearchHandler
+    , openSearch = openSearch
     , pages = const (Pages.server arbiterConfig)
     , api = API.apiServer
     , openApi = pure openApiHandler
     , livereload = LiveReload.liveReloadHandler environment reloadChannel
     }
+  where
+    openSearch :: FloraEff XML.Document
+    openSearch = do
+      env <- ask @FloraEnv
+      let absolute = Links.renderAbsoluteLink env.environment env.https env.domain env.httpPort . Links.renderLink
+      openSearchHandler (absolute Links.homeLink) (absolute Links.searchLink)
 
 naturalTransform
   :: RequireCallStack
   => FloraEnv
-  -> Logger
-  -> WebEnvStore
   -> FloraEff a
-  -> Handler a
-naturalTransform floraEnv logger _webEnvStore app = do
-  result <-
-    liftIO $
-      Right
-        <$> app
-          & runTime
-          & runReader floraEnv.features
-          & withBlobStore floraEnv.features
-          & runErrorWith
-            ( \callstack err -> do
-                Log.logInfo "Server error" $
-                  object
-                    [ "error_headers" .= map show (errHeaders err)
-                    , "error_http_code" .= errHTTPCode err
-                    , "error_reason_phrase" .= errReasonPhrase err
-                    , "exception" .= prettyCallStack callstack
-                    ]
-                pure . Left $ err
-            )
-          & Log.runLog ("flora-server-" <> display floraEnv.environment) logger defaultLogLevel
-          & runConcurrent
-          & runPrometheusMetrics floraEnv.metrics
-          & runReader floraEnv.domainEnv
-          & runReader floraEnv
-          & runEff
-  either Except.throwError pure result
+  -> EffServant.Handler ServerEffects a
+naturalTransform floraEnv app =
+  app
+    & runTime
+    & runReader floraEnv.features
+    & withBlobStore floraEnv.features
+    & ( `catchError`
+          \callstack err -> do
+            Log.logInfo "Server error" $
+              object
+                [ "error_headers" .= map show (errHeaders err)
+                , "error_http_code" .= errHTTPCode err
+                , "error_reason_phrase" .= errReasonPhrase err
+                , "exception" .= prettyCallStack callstack
+                ]
+            throwError err
+      )
 
 genAuthServerContext
   :: RequireCallStack
@@ -285,9 +273,9 @@ errorFormatters floraEnv =
 notFoundPage :: RequireCallStack => FloraEnv -> NotFoundErrorFormatter
 notFoundPage floraEnv _req =
   let result =
-        runPureEff $
-          runErrorNoCallStack $
-            renderError (defaultsToEnv floraEnv defaultTemplateEnv) notFound404
+        runPureEff
+          $ runErrorNoCallStack
+          $ renderError (defaultsToEnv floraEnv defaultTemplateEnv) notFound404
    in case result of
         Left err -> err
         Right _ -> err404
@@ -297,11 +285,11 @@ openApiHandler =
   addHeader "*" $
     toOpenApi (Proxy @API.Routes)
       & #info
-      % #title
-      .~ "Flora API"
+        % #title
+        .~ "Flora API"
       & #info
-      % #version
-      .~ "v0"
+        % #version
+        .~ "v0"
       & #info
-      % #description
-      ?~ "Flora API Documentation"
+        % #description
+        ?~ "Flora API Documentation"

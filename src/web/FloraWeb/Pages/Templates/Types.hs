@@ -29,7 +29,6 @@ import Flora.Environment.Config (Assets)
 import Flora.Environment.Env
 import Flora.Model.User
 import FloraWeb.Common.Auth
-import FloraWeb.Types
 
 type FloraHTML = HtmlT (ReaderT TemplateEnv Identity) ()
 
@@ -143,8 +142,7 @@ templateFromSessionImpl
   -> TemplateDefaults
   -> Eff es TemplateEnv
 templateFromSessionImpl muser session defaults = do
-  let webEnvStore = session.webEnvStore
-  floraEnv <- liftIO $ fetchFloraEnv webEnvStore
+  let floraEnv = session.floraEnv
   featuresEnv <- ask @FeatureEnv
   let assets = floraEnv.assets
   let domain = floraEnv.domain

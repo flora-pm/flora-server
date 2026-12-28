@@ -11,6 +11,7 @@ import System.Environment (withArgs)
 import System.IO
 import Test.Tasty
 
+import Flora.AdvisorySpec qualified as AdvisorySpec
 import Flora.BlobSpec qualified as BlobSpec
 import Flora.CabalSpec qualified as CabalSpec
 import Flora.CategorySpec qualified as CategorySpec
@@ -34,6 +35,7 @@ import Flora.SearchSpec qualified as SearchSpec
 import Flora.TemplateSpec qualified as TemplateSpec
 import Flora.TestUtils
 import Flora.UserSpec qualified as UserSpec
+import Flora.VersionMultirangeSpec qualified as VersionMultirangeSpec
 
 main :: IO ()
 main = provideCallStack $ do
@@ -59,15 +61,16 @@ main = provideCallStack $ do
       env
       importMetrics
   spec <- traverse (\comp -> runTestEff comp env importMetrics) (specs fixtures)
-  withArgs tastyArgs $
-    defaultMain $
-      testGroup "Flora Tests" spec
+  withArgs tastyArgs
+    $ defaultMain
+    $ testGroup "Flora Tests" spec
   where
     parser = (,) <$> configFileParser "flora_test.kdl" <*> many (strArgument mempty)
 
 specs :: RequireCallStack => Fixtures -> [TestEff TestTree]
 specs fixtures =
-  [ BlobSpec.spec
+  [ AdvisorySpec.spec
+  , BlobSpec.spec
   , CabalSpec.spec
   , CategorySpec.spec
   , ConfigSpec.spec
@@ -81,6 +84,7 @@ specs fixtures =
   , SearchSpec.spec
   , TemplateSpec.spec
   , UserSpec.spec fixtures
+  , VersionMultirangeSpec.spec
   ]
 
 cleanUp :: (IOE :> es, WriteDB :> es) => Eff es ()
@@ -91,6 +95,8 @@ cleanUp = do
   void $ execute "DELETE FROM persistent_sessions" ()
   void $ execute "DELETE FROM downloads" ()
   void $ execute "DELETE FROM requirements" ()
+  void $ execute "DELETE FROM system_requirements" ()
+  void $ execute "DELETE FROM system_libraries" ()
   void $ execute "DELETE FROM package_components" ()
   void $ execute "DELETE FROM affected_version_ranges" ()
   void $ execute "DELETE FROM affected_packages" ()

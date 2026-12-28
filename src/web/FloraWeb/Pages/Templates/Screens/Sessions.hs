@@ -6,6 +6,7 @@ import Data.Text.Display (display)
 import Lucid
 
 import FloraWeb.Components.Alert qualified as Alert
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Types
 
 newSession :: FloraHTML
@@ -19,7 +20,7 @@ newSession = do
   section_ [class_ "wrapper wrapper--small inset-large flow flow--large", id_ "content"] $ do
     form_
       [ class_ "flow"
-      , action_ "/sessions/new"
+      , action_ (Links.renderLink Links.createSessionLink)
       , method_ "POST"
       , class_ formClasses
       ]

@@ -2,7 +2,9 @@ module FloraWeb.Components.Footer where
 
 import Lucid
 
+import Data.Positive
 import FloraWeb.Components.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Templates.Types (FloraHTML)
 
 footer :: FloraHTML
@@ -18,12 +20,12 @@ footer =
             li_ $
               a_ [href_ "https://docs.flora.pm"] "Documentation"
             li_ $
-              a_ [href_ "/packages/"] "All Packages"
+              a_ [href_ (Links.renderLink (Links.packageIndexLink (PositiveUnsafe 1)))] "All Packages"
             --  TODO: [non-urgent] Add Package Feeds link back when page's design is ready
             -- li_ $
             --   a_ [href_ "/feed/"] "Package Feeds"
             li_ $
-              a_ [href_ "/sessions/new"] "Login"
+              a_ [href_ (Links.renderLink Links.newSessionLink)] "Login"
         nav_ [class_ "flow", ariaLabelledby_ "nav-contact"] $ do
           h2_ [class_ "title-section", id_ "nav-contact"] "Get In Touch"
           ul_ [class_ "flow flow--small", role_ "list"] $ do

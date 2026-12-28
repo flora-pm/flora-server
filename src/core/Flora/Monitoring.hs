@@ -39,33 +39,33 @@ deriving via
 registerImportMetrics :: IOE :> es => Eff es ImportMetrics
 registerImportMetrics = do
   packageImportCounter <-
-    P.register $
-      P.vector "package_index" $
-        P.counter
-          P.Info
-            { metricName = "flora_imported_packages_total"
-            , metricHelp = "Packages imported and their index"
-            }
+    P.register
+      $ P.vector "package_index"
+      $ P.counter
+        P.Info
+          { metricName = "flora_imported_packages_total"
+          , metricHelp = "Packages imported and their index"
+          }
   packageImportFailureCounter <-
-    P.register $
-      P.vector ("package_index", "reason") $
-        P.counter
-          P.Info
-            { metricName = "flora_import_failures_total"
-            , metricHelp = "Packages that failed to import, and why"
-            }
+    P.register
+      $ P.vector ("package_index", "reason")
+      $ P.counter
+        P.Info
+          { metricName = "flora_import_failures_total"
+          , metricHelp = "Packages that failed to import, and why"
+          }
   pure ImportMetrics{packageImportCounter, packageImportFailureCounter}
 
 registerMetrics :: IOE :> es => Eff es AppMetrics
 registerMetrics = do
   buildInformation <-
-    P.register $
-      P.vector ("git_revision", "version") $
-        P.gauge
-          P.Info
-            { metricName = "build_information"
-            , metricHelp = "Build information"
-            }
+    P.register
+      $ P.vector ("git_revision", "version")
+      $ P.gauge
+        P.Info
+          { metricName = "build_information"
+          , metricHelp = "Build information"
+          }
   pure AppMetrics{buildInformation}
 
 setGitHash

@@ -44,6 +44,7 @@ import GHC.Generics
 import Data.Aeson.Orphans ()
 import Distribution.Orphans ()
 import Distribution.Orphans.ConfVar ()
+import Distribution.VersionMultirange (VersionMultirange)
 import Flora.Model.Package.Types
 import Flora.Model.Release.Types
 
@@ -184,9 +185,9 @@ data PackageWithLatestRelease = PackageWithLatestRelease
   , repository :: Maybe Text
   , uploadedAt :: UTCTime
   , flags :: ReleaseFlags
-  , testedWith :: Vector Version
+  , testedWith :: VersionMultirange
   , componentName :: Text
   , componentType :: ComponentType
   }
-  deriving stock (Eq, Generic, Ord)
+  deriving stock (Eq, Generic)
   deriving anyclass (FromRow)

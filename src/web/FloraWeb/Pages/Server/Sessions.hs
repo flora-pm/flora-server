@@ -2,11 +2,13 @@
 
 module FloraWeb.Pages.Server.Sessions where
 
+import Control.Monad (when)
 import Control.Monad.IO.Class
 import Data.Maybe
 import Data.Text (Text)
 import Data.Text.Display
 import Effectful
+import Effectful.Error.Static (Error)
 import Effectful.Reader.Static (Reader)
 import Effectful.Reader.Static qualified as Reader
 import Effectful.Time
@@ -15,7 +17,7 @@ import Lucid (Html)
 import Optics.Core
 import RequireCallStack
 import Sel.Hashing.Password qualified as Sel
-import Servant (Headers (..), ServerT)
+import Servant (ServerError, ServerT)
 
 import Flora.Database
 import Flora.Environment.Env
@@ -25,20 +27,21 @@ import Flora.Model.User.Query qualified as Query
 import Flora.Monad
 import FloraWeb.Common.Auth
 import FloraWeb.Common.Auth.TwoFactor qualified as TwoFactor
-import FloraWeb.Common.Guards (guardThatUserHasProvidedTOTP)
+import FloraWeb.Common.Guards (guardThatRequestIsSameOrigin, guardThatUserHasProvidedTOTP)
 import FloraWeb.Common.Utils
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Sessions
 import FloraWeb.Pages.Templates
 import FloraWeb.Pages.Templates.Screens.Sessions as Sessions
 import FloraWeb.Session
 import FloraWeb.Types (FloraEff)
 
-server :: RequireCallStack => SessionWithCookies (Maybe User) -> ServerT Routes FloraEff
+server :: RequireCallStack => Session (Maybe User) -> ServerT Routes FloraEff
 server s =
   Routes'
     { new = newSessionHandler s
     , create = createSessionHandler s
-    , delete = deleteSessionHandler
+    , delete = deleteSessionHandler s
     }
 
 -- | Render the login page with a generic "Could not authenticate" flash error.
@@ -51,8 +54,8 @@ renderAuthFailure session = do
   let templateEnv = templateDefaults & (#flashError ?~ mkError "Could not authenticate")
   render templateEnv Sessions.newSession
 
-newSessionHandler :: SessionWithCookies (Maybe User) -> FloraEff NewSessionResult
-newSessionHandler (Headers session _) = do
+newSessionHandler :: Session (Maybe User) -> FloraEff NewSessionResult
+newSessionHandler session = do
   let mUser = session.user
   case mUser of
     Nothing -> do
@@ -67,14 +70,14 @@ newSessionHandler (Headers session _) = do
       pure $ AuthenticationRequired html
     Just u -> do
       Log.logInfo_ $ "[+] User is already logged: " <> display u
-      pure $ AlreadyAuthenticated "/"
+      pure $ AlreadyAuthenticated (Links.renderLink Links.homeLink)
 
 createSessionHandler
-  :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
-  => SessionWithCookies (Maybe User)
+  :: (Error ServerError :> es, IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
+  => Session (Maybe User)
   -> LoginForm
   -> FloraM es CreateSessionResult
-createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
+createSessionHandler session LoginForm{email, password, totp} = do
   FloraEnv{pool} <- Reader.ask
   mUser <- withReadOnlyPool pool $ Query.getUserByEmail email
   case mUser of
@@ -91,8 +94,8 @@ createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
                 then guardThatUserHasProvidedTOTP session totp $ \userCode -> checkTOTPIsValid session userCode user
                 else do
                   sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
-                  let sessionCookie = craftSessionCookie sessionId True
-                  pure $ AuthenticationSuccess ("/", sessionCookie)
+                  sessionCookie <- craftSessionCookie sessionId
+                  pure $ AuthenticationSuccess (Links.renderLink Links.homeLink, sessionCookie)
             else do
               Log.logInfo_ "Invalid password"
               body <- renderAuthFailure session
@@ -103,7 +106,7 @@ createSessionHandler (Headers session _) LoginForm{email, password, totp} = do
           pure $ AuthenticationFailure body
 
 checkTOTPIsValid
-  :: (IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
+  :: (Error ServerError :> es, IOE :> es, Reader FeatureEnv :> es, Reader FloraEnv :> es, Time :> es)
   => Session (Maybe User)
   -> Text
   -> User
@@ -115,16 +118,24 @@ checkTOTPIsValid session userCode user = do
     then do
       Log.logInfo_ "[+] User connected!"
       sessionId <- withReadWritePool pool $ persistSession session.sessionId user.userId
-      let sessionCookie = craftSessionCookie sessionId True
-      pure $ AuthenticationSuccess ("/", sessionCookie)
+      sessionCookie <- craftSessionCookie sessionId
+      pure $ AuthenticationSuccess (Links.renderLink Links.homeLink, sessionCookie)
     else do
       Log.logInfo_ "[+] Couldn't authenticate user's TOTP code"
       body <- renderAuthFailure session
       pure $ AuthenticationFailure body
 
-deleteSessionHandler :: (IOE :> es, Reader FloraEnv :> es) => PersistentSessionId -> FloraM es DeleteSessionResponse
-deleteSessionHandler sessionId = do
-  FloraEnv{pool} <- Reader.ask
-  Log.logInfo_ $ "[+] Logging-off session " <> display sessionId
-  withReadWritePool pool $ deleteSession sessionId
-  pure $ redirectWithCookie "/" emptySessionCookie
+deleteSessionHandler
+  :: (Error ServerError :> es, IOE :> es, Reader FloraEnv :> es)
+  => Session (Maybe User)
+  -> Maybe Text
+  -> Maybe Text
+  -> Maybe Text
+  -> FloraM es DeleteSessionResponse
+deleteSessionHandler session secFetchSite origin host = do
+  guardThatRequestIsSameOrigin secFetchSite origin host
+  when (isJust session.user) $ do
+    FloraEnv{pool} <- Reader.ask
+    Log.logInfo_ $ "[+] Logging-off session " <> display session.sessionId
+    withReadWritePool pool $ deleteSession session.sessionId
+  redirectWithCookie (Links.renderLink Links.homeLink) <$> emptySessionCookie

@@ -62,8 +62,6 @@ common common-ghc-options
     -Wunused-packages
     -flate-specialise
     -funbox-strict-fields
-    -finline-generics-aggressively
-    -fexpose-all-unfoldings
     -fplugin=Effectful.Plugin
     -finfo-table-map
     -fdistinct-constructor-tables
@@ -108,6 +106,7 @@ library
     Distribution.Orphans.ConfVar
     Distribution.Orphans.PackageFlag
     Distribution.Orphans.Version
+    Distribution.VersionMultirange
     Flora.Database
     Flora.DB.Exception
     Flora.Debug.ThreadDump
@@ -174,6 +173,8 @@ library
     Flora.Model.Release.Types
     Flora.Model.Release.Update
     Flora.Model.Requirement
+    Flora.Model.SystemLibrary.Query
+    Flora.Model.SystemLibrary.Types
     Flora.Model.User
     Flora.Model.User.Query
     Flora.Model.User.Update
@@ -185,7 +186,6 @@ library
     Log.Backend.File
     Lucid.Orphans
     OSV.Reference.Orphans
-    Pandoc.Orphans
     Prometheus.Servant.HasEndpoint
     Servant.API.ContentTypes.GZip
 
@@ -308,6 +308,7 @@ library flora-advisories
   build-depends:
     aeson,
     base,
+    bytestring,
     Cabal-syntax,
     cvss ^>=0.3.0.0,
     deepseq,
@@ -318,7 +319,7 @@ library flora-advisories
     hsec-sync ^>=0.2.0.3,
     hsec-tools,
     log-effectful,
-    pandoc-types,
+    optics-core,
     pg-entity,
     postgresql-simple,
     text,
@@ -392,8 +393,6 @@ library flora-web
     FloraWeb.Pages.Server.Settings
     FloraWeb.Pages.Templates
     FloraWeb.Pages.Templates.Admin
-    FloraWeb.Pages.Templates.Admin.Packages
-    FloraWeb.Pages.Templates.Admin.Users
     FloraWeb.Pages.Templates.Error
     FloraWeb.Pages.Templates.Haddock
     FloraWeb.Pages.Templates.Packages
@@ -426,7 +425,6 @@ library flora-web
     cmark-gfm,
     colourista,
     containers,
-    cookie,
     cvss,
     dani-servant-lucid2,
     data-default,
@@ -472,15 +470,17 @@ library flora-web
     resource-pool,
     safe-exceptions,
     sel,
+    senbei,
     servant,
     servant-client,
     servant-client-core,
+    servant-effectful,
     servant-event-stream,
     servant-openapi3,
     servant-prometheus,
     servant-server,
     stm,
-    text,
+    text >=2.1.2,
     text-display,
     time,
     torsor,
@@ -488,6 +488,7 @@ library flora-web
     vector,
     vector-algorithms,
     wai,
+    wai-effectful,
     wai-log,
     wai-middleware-heartbeat,
     wai-middleware-prometheus,
@@ -694,6 +695,7 @@ test-suite flora-test
     bytestring,
     Cabal-syntax,
     containers,
+    cvss,
     effectful,
     effectful-core,
     effectful-plugin,
@@ -706,6 +708,7 @@ test-suite flora-test
     flora-search,
     flora-web,
     hedgehog,
+    hsec-core,
     http-client,
     http-types,
     kdl-hs,
@@ -754,3 +757,4 @@ test-suite flora-test
     Flora.TemplateSpec
     Flora.TestUtils
     Flora.UserSpec
+    Flora.VersionMultirangeSpec

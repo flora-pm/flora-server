@@ -265,10 +265,10 @@ nominalDiffTimeDecoder = KDL.withDecoder KDL.number \x -> do
 
 poolConfigDecoder :: KDL.NodeDecoder PoolConfig
 poolConfigDecoder = KDL.withDecoder poolConfigFieldsDecoder \poolConfig -> do
-  when (jobWorkerLimit poolConfig < 1) $
-    KDL.failM $
-      "connections must be at least importWorkers + "
-        <> Text.show (arbiterConnections + 1)
+  when (jobWorkerLimit poolConfig < 1)
+    $ KDL.failM
+    $ "connections must be at least importWorkers + "
+      <> Text.show (arbiterConnections + 1)
   pure poolConfig
 
 poolConfigFieldsDecoder :: KDL.NodeDecoder PoolConfig

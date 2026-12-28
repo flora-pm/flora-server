@@ -1,0 +1,20 @@
+DELETE FROM affected_version_ranges;
+
+DELETE FROM affected_packages;
+
+DELETE FROM security_advisories;
+
+CREATE TYPE affected_component_kind AS ENUM ('repository_package', 'ghc_component');
+
+ALTER TABLE affected_packages
+    DROP COLUMN IF EXISTS package_id
+  , ADD COLUMN component_kind affected_component_kind NOT NULL
+  , ADD COLUMN namespace text
+  , ADD COLUMN affected_component text NOT NULL
+  , ADD CONSTRAINT affected_packages_namespace_matches_kind
+      CHECK ((component_kind = 'ghc_component') = (namespace IS NULL))
+  , DROP COLUMN declarations
+  , ADD COLUMN declarations jsonb NOT NULL;
+
+ALTER TABLE security_advisories
+  DROP COLUMN pandoc;

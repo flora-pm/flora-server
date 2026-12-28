@@ -87,9 +87,9 @@ searchPackageByNamespaceAndName
 searchPackageByNamespaceAndName (offset, limit) namespace queryString = do
   DomainEnv{pool} <- Reader.ask
   ((count, results), duration) <-
-    timeAction $
-      withReadOnlyPool pool $
-        Query.searchPackageByNamespace (offset, limit) namespace queryString
+    timeAction
+      $ withReadOnlyPool pool
+      $ Query.searchPackageByNamespace (offset, limit) namespace queryString
   Log.logInfo "search-results" $
     object
       [ "search_string" .= queryString

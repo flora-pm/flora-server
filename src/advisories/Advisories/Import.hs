@@ -1,15 +1,16 @@
 module Advisories.Import where
 
-import Data.Aeson hiding (Result (..))
-import Data.Foldable (forM_, traverse_)
+import Data.Foldable (forM_)
 import Data.Function ((&))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
-import Data.Text.Display
+import Data.Traversable (forM)
 import Data.UUID.V4 qualified as UUID
 import Data.Vector (Vector)
 import Data.Vector qualified as Vector
+import Database.PostgreSQL.Simple (Only (..))
+import Database.PostgreSQL.Simple.Newtypes
 import Effectful
 import Effectful.Error.Static
 import Effectful.Log (Log)
@@ -29,8 +30,6 @@ import Advisories.Model.Affected.Types
 import Advisories.Model.Affected.Update qualified as Update
 import Flora.Database
 import Flora.Environment.Domain (DomainEnv (..))
-import Flora.Model.Package.Guard (guardThatPackageExists)
-import Flora.Model.Package.Types
 import Flora.Monad
 import OSV.Reference.Orphans
 
@@ -79,11 +78,13 @@ importAdvisory
   -> FloraM es ()
 importAdvisory advisory = do
   DomainEnv{pool} <- Reader.ask
-  advisoryId <- AdvisoryId <$> liftIO UUID.nextRandom
   let advisoryAffectedPackages = Vector.fromList advisory.advisoryAffected
-  let advisoryDAO = processAdvisory advisoryId advisory
-  withReadWritePool pool $ Update.insertAdvisory advisoryDAO
-  processAffectedPackages advisoryId advisoryAffectedPackages
+  advisoryIdForInsert <- AdvisoryId <$> liftIO UUID.nextRandom
+  let advisoryDAO = processAdvisory advisoryIdForInsert advisory
+  mkEntries <- collectAffectedPackages advisoryAffectedPackages
+  withReadWritePool pool $ do
+    Only advisoryId <- Update.upsertAdvisory advisoryDAO
+    Update.setAdvisoryAffectedPackages advisoryId (mkEntries advisoryId)
 
 processAdvisory
   :: AdvisoryId
@@ -101,84 +102,48 @@ processAdvisory advisoryId advisory =
     , aliases = Vector.fromList (printOsvId <$> advisory.advisoryAliases)
     , related = Vector.fromList (printOsvId <$> advisory.advisoryRelated)
     , advisoryReferences = References $ Vector.fromList advisory.advisoryReferences
-    , pandoc = advisory.advisoryPandoc
     , html = advisory.advisoryHtml
     , summary = advisory.advisorySummary
     , details = advisory.advisoryDetails
     }
 
-processAffectedPackages
-  :: ( IOE :> es
-     , Log :> es
-     , Reader DomainEnv :> es
-     )
-  => AdvisoryId
-  -> Vector Affected
-  -> FloraM es ()
-processAffectedPackages advisoryId affectedPackages = do
-  forM_ affectedPackages (processAffectedPackage advisoryId)
-
-processAffectedPackage
-  :: ( IOE :> es
-     , Log :> es
-     , Reader DomainEnv :> es
-     )
-  => AdvisoryId
-  -> Affected
-  -> FloraM es ()
-processAffectedPackage advisoryId affected = do
-  DomainEnv{pool} <- Reader.ask
-  let (namespace, packageName) =
-        case affected.affectedComponentIdentifier of
-          Repository _ (RepositoryName repositoryName) affectedPackageName ->
-            (Namespace repositoryName, PackageName (Text.pack . unPackageName $ affectedPackageName))
-          GHC _ -> (Namespace "hackage", PackageName "ghc")
-  package <- guardThatPackageExists pool namespace packageName
-  case package of
-    Nothing ->
-      Log.logAttention "Affected package does not exist, skipping affected-package link" $
-        object
-          [ "namespace" .= display namespace
-          , "package" .= display packageName
-          ]
-    Just package -> do
-      affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
-      let declarations =
-            affected.affectedDeclarations
-              & fmap (uncurry AffectedDeclaration)
-              & Vector.fromList
-      let affectedPackageDAO =
-            AffectedPackageDAO
-              { affectedPackageId = affectedPackageId
-              , advisoryId = advisoryId
-              , packageId = package.packageId
-              , cvss = affected.affectedCVSS
-              , architectures = fmap Vector.fromList affected.affectedArchitectures
-              , operatingSystems = fmap Vector.fromList affected.affectedOS
-              , declarations = declarations
-              }
-      withReadWritePool pool $ Update.insertAffectedPackage affectedPackageDAO
-      processAffectedVersionRanges affectedPackageId affected.affectedVersions
-
-processAffectedVersionRanges
-  :: ( IOE :> es
-     , Reader DomainEnv :> es
-     )
-  => AffectedPackageId
-  -> [AffectedVersionRange]
-  -> FloraM es ()
-processAffectedVersionRanges affectedPackageId affectedVersions = do
-  DomainEnv{pool} <- Reader.ask
-  traverse_
-    ( \affectedVersion -> do
-        affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
-        let versionRangeDAO =
-              AffectedVersionRangeDAO
-                { affectedVersionId = affectedVersionId
-                , affectedPackageId = affectedPackageId
-                , introducedVersion = affectedVersion.affectedVersionRangeIntroduced
-                , fixedVersion = affectedVersion.affectedVersionRangeFixed
-                }
-        withReadWritePool pool $ Update.insertAffectedVersionRange versionRangeDAO
-    )
-    affectedVersions
+collectAffectedPackages
+  :: IOE :> es
+  => Vector Affected
+  -> FloraM es (AdvisoryId -> [(AffectedPackageDAO, [AffectedVersionRangeDAO])])
+collectAffectedPackages affectedPackages = do
+  mkEntries <- forM (Vector.toList affectedPackages) $ \affected -> do
+    affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
+    let declarations =
+          affected.affectedDeclarations
+            & fmap (uncurry AffectedDeclaration)
+            & Vector.fromList
+    let mkAffectedPackageDAO advisoryId =
+          let mkDAO componentKind namespace affectedComponent =
+                AffectedPackageDAO
+                  { affectedPackageId = affectedPackageId
+                  , advisoryId = advisoryId
+                  , cvss = affected.affectedCVSS
+                  , architectures = fmap Vector.fromList affected.affectedArchitectures
+                  , operatingSystems = fmap Vector.fromList affected.affectedOS
+                  , componentKind = componentKind
+                  , namespace = namespace
+                  , affectedComponent = affectedComponent
+                  , declarations = Aeson declarations
+                  }
+           in case affected.affectedComponentIdentifier of
+                Repository _ (RepositoryName repositoryName) packageName ->
+                  mkDAO RepositoryPackageKind (Just repositoryName) (Text.pack (unPackageName packageName))
+                GHC ghcComponent ->
+                  mkDAO GHCComponentKind Nothing (ghcComponentToText ghcComponent)
+    versionRangeDAOs <- forM affected.affectedVersions $ \affectedVersion -> do
+      affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
+      pure
+        AffectedVersionRangeDAO
+          { affectedVersionId = affectedVersionId
+          , affectedPackageId = affectedPackageId
+          , introducedVersion = affectedVersion.affectedVersionRangeIntroduced
+          , fixedVersion = affectedVersion.affectedVersionRangeFixed
+          }
+    pure (\advisoryId -> (mkAffectedPackageDAO advisoryId, versionRangeDAOs))
+  pure (\advisoryId -> fmap ($ advisoryId) mkEntries)

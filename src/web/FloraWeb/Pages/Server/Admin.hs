@@ -3,7 +3,6 @@
 module FloraWeb.Pages.Server.Admin where
 
 import Arbiter.Servant qualified as ArbS
-import Arbiter.Servant.Server qualified as ArbS
 import Arbiter.Servant.UI qualified as ArbUI
 import Control.Monad (void)
 import Control.Monad.IO.Class
@@ -14,7 +13,7 @@ import Effectful.Reader.Static (ask)
 import Lucid
 import Optics.Core
 import RequireCallStack
-import Servant (HasServer (..), Headers (..))
+import Servant (HasServer (..))
 
 import Flora.Environment.Env (FeatureEnv (..), FloraEnv (..))
 import Flora.Model.Admin.Report
@@ -23,6 +22,7 @@ import Flora.Monad
 import FloraJobs.Scheduler
 import FloraWeb.Common.Auth
 import FloraWeb.Common.Utils (handlerToEff, redirect)
+import FloraWeb.Links qualified as Links
 import FloraWeb.Pages.Routes.Admin
 import FloraWeb.Pages.Server.Admin.Groups qualified as Groups
 import FloraWeb.Pages.Templates
@@ -33,12 +33,12 @@ import FloraWeb.Pages.Templates
   , templateFromSession
   )
 import FloraWeb.Pages.Templates.Admin qualified as Templates
-import FloraWeb.Types (AdminArbiterConfig, RouteEffects, fetchFloraEnv)
+import FloraWeb.Types (AdminArbiterConfig, RouteEffects)
 
 server
   :: RequireCallStack
   => AdminArbiterConfig
-  -> SessionWithCookies User
+  -> Session User
   -> ServerT Routes (Eff RouteEffects)
 server arbiterUiConfig session =
   Routes'
@@ -49,23 +49,18 @@ server arbiterUiConfig session =
     , groups = Groups.server session
     }
 
-indexHandler :: SessionWithCookies User -> FloraM RouteEffects (Html ())
-indexHandler (Headers session _) = do
+indexHandler :: Session User -> FloraM RouteEffects (Html ())
+indexHandler session = do
   templateEnv <-
     templateFromSession session defaultTemplateEnv
       >>= \te -> pure $ set (#activeElements % #adminDashboard) True te
-  FloraEnv{pool} <- liftIO $ fetchFloraEnv session.webEnvStore
-  report <- liftIO $ withPool pool getReport
+  report <- liftIO $ withPool session.floraEnv.pool getReport
   render templateEnv (Templates.index report)
 
-fetchMetadataHandler :: RequireCallStack => SessionWithCookies User -> FloraM RouteEffects FetchMetadataResponse
-fetchMetadataHandler (Headers session _) = do
-  FloraEnv{workerEnv} <- liftIO $ fetchFloraEnv session.webEnvStore
-
-  liftIO $ void $ schedulePackageUploadersJob workerEnv
-  liftIO $ void $ schedulePackageDeprecationListJob workerEnv
-
+fetchMetadataHandler :: RequireCallStack => Session User -> FloraM RouteEffects FetchMetadataResponse
+fetchMetadataHandler session = do
+  liftIO $ void $ schedulePackageUploadersJob session.floraEnv.workerEnv
+  liftIO $ void $ schedulePackageDeprecationListJob session.floraEnv.workerEnv
   features <- ask @FeatureEnv
-  liftIO $ void $ scheduleMissingMetadataJobs workerEnv (isJust features.blobStoreImpl)
-
-  pure $ redirect "/admin"
+  liftIO $ void $ scheduleMissingMetadataJobs session.floraEnv.workerEnv (isJust features.blobStoreImpl)
+  pure $ redirect (Links.renderLink Links.adminLink)

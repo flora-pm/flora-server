@@ -43,6 +43,7 @@ import Distribution.Orphans ()
 import Distribution.Orphans.BuildType ()
 import Distribution.Orphans.CompilerFlavor ()
 import Distribution.Orphans.PackageFlag ()
+import Distribution.VersionMultirange (VersionMultirange)
 import Flora.Model.BlobStore.Types
 import Flora.Model.Package.Types
 import Flora.Model.PackageUploader.Types
@@ -78,12 +79,14 @@ data Release = Release
   , synopsis :: Text
   , description :: Text
   , flags :: ReleaseFlags
-  , testedWith :: Vector Version
+  , testedWith :: VersionMultirange
   , deprecated :: Maybe Bool
   , repository :: Maybe Text
   , revisedAt :: Maybe UTCTime
   , buildType :: BuildType
   , uploaderId :: Maybe PackageUploaderId
+  , readmePath :: Maybe Text
+  , changelogPath :: Maybe Text
   }
   deriving stock (Eq, Generic, Show)
   deriving anyclass (FromRow, NFData, ToRow)
@@ -124,12 +127,12 @@ instance FromField ImportStatus where
   fromField f Nothing = returnError UnexpectedNull f ""
   fromField _ (Just bs) | Just status <- parseImportStatus bs = pure status
   fromField f (Just bs) =
-    returnError ConversionFailed f $
-      unpack $
-        "Conversion error: Expected component to be one of "
-          <> display @[ImportStatus] [minBound .. maxBound]
-          <> ", but instead got "
-          <> decodeUtf8 bs
+    returnError ConversionFailed f
+      $ unpack
+      $ "Conversion error: Expected component to be one of "
+        <> display @[ImportStatus] [minBound .. maxBound]
+        <> ", but instead got "
+        <> decodeUtf8 bs
 
 instance ToField ImportStatus where
   toField = Escape . encodeUtf8 . display

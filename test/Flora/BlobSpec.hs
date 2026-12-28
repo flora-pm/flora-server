@@ -92,9 +92,9 @@ testImportTarball = provideCallStack $ do
     -- traverse the two lists asserting equality of the results of a
     -- function on each element
     checkAll f xs ys =
-      provideCallStack $
-        traverse_ (uncurry assertEqual_ . (f *** f)) $
-          zip xs ys
+      provideCallStack
+        $ traverse_ (uncurry assertEqual_ . (f *** f))
+        $ zip xs ys
 
 testBadTarball :: RequireCallStack => TestEff ()
 testBadTarball = do
