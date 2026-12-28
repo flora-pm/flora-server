@@ -19,7 +19,6 @@ import Crypto.Hash.MD5 qualified as MD5
 import Data.Aeson
 import Data.Aeson.TH
 import Data.ByteString
-import Data.Data
 import Data.Maybe
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -115,7 +114,7 @@ newtype ComponentCondition = ComponentCondition (Condition.Condition Condition.C
 data ComponentMetadata = ComponentMetadata
   { conditions :: [ComponentCondition]
   }
-  deriving stock (Eq, Generic, Show, Typeable)
+  deriving stock (Eq, Generic, Show)
   deriving anyclass (FromJSON, NFData, ToJSON)
 
 instance FromField ComponentMetadata where

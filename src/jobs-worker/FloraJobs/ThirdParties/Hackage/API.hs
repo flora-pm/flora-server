@@ -9,7 +9,6 @@ import Data.Text (Text)
 import Data.Text.Display
 import Data.Text.Encoding qualified as Text
 import Data.Time (UTCTime)
-import Data.Typeable
 import Data.Vector (Vector)
 import Data.Vector qualified as Vector
 import Deriving.Aeson
@@ -27,7 +26,6 @@ type HackageAPI = NamedRoutes HackageAPI'
 type HackageTextResponse = Headers '[Header "Content-Type" Text] Text
 
 data PlainerText
-  deriving (Typeable)
 
 instance Accept PlainerText where
   contentTypes _ =

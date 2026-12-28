@@ -46,7 +46,6 @@ import Data.Text qualified as Text
 import Data.Text.Display (Display (..))
 import Data.Text.Encoding qualified as Text
 import Data.Time (NominalDiffTime)
-import Data.Typeable (Typeable)
 import Data.Word (Word16)
 import Effectful (Eff, IOE, MonadIO (liftIO), type (:>))
 import Effectful.Fail (Fail)
@@ -65,7 +64,7 @@ data ConnectionInfo = ConnectionInfo
   , connectDatabase :: Text
   , sslMode :: Text
   }
-  deriving stock (Eq, Generic, Read, Show, Typeable)
+  deriving stock (Eq, Generic, Read, Show)
   deriving anyclass (NFData, NoThunks)
 
 toConnString :: ConnectionInfo -> ByteString

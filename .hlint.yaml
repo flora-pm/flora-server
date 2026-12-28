@@ -1,4 +1,4 @@
-- arguments: [-XOverloadedRecordDot]
+- arguments: [-XOverloadedRecordDot, -XOrPatterns, -XMultilineStrings]
 - ignore: {name: "Redundant ^."}
 - ignore: {name: "Eta reduce"}
 - ignore: {name: "Avoid lambda"}

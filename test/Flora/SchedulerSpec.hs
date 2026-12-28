@@ -102,8 +102,10 @@ countPassJobs =
 countTarballPassJobs :: ReadDB :> es => Eff es Int
 countTarballPassJobs =
   queryCount_
-    "select count(*) from package_jobs \
-    \where payload->>'tag' = 'ScheduleMetadata' and payload->>'contents' = 'TarballPass'"
+    """
+    select count(*) from package_jobs
+    where payload->>'tag' = 'ScheduleMetadata' and payload->>'contents' = 'TarballPass'
+    """
 
 withoutMarkedJobs :: RequireCallStack => TestEff a -> TestEff a
 withoutMarkedJobs action = action `finally` deleteMarkedJobs
