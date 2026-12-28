@@ -1,18 +1,19 @@
 module Flora.AdvisorySpec (spec) where
 
+import Data.List qualified as List
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time (UTCTime (..), fromGregorian)
 import Data.UUID.V4 qualified as UUID
 import Data.Vector qualified as Vector
 import Database.PostgreSQL.Simple (Only (..))
+import Database.PostgreSQL.Simple.Newtypes
 import Distribution.Types.Version (Version, mkVersion)
 import Effectful.Reader.Static qualified as Reader
 import RequireCallStack
 import Security.Advisories.Core.Advisory (CWE (..), Keyword (..))
 import Security.Advisories.Core.HsecId (HsecId, mkHsecId)
 import Security.CVSS (CVSS, parseCVSS)
-import Text.Pandoc.Definition (Pandoc (..), nullMeta)
 
 import Advisories.Model.Advisory.Query qualified as Query
 import Advisories.Model.Advisory.Types (AdvisoryDAO (..), AdvisoryId (..))
@@ -36,6 +37,7 @@ spec =
     , testThis "Setting affected packages replaces previous entries" testSetAdvisoryAffectedPackagesReplaces
     , testThis "Setting affected version ranges deduplicates" testSetAffectedVersionRangesDeduplicates
     , testThis "Re-importing an advisory replaces changed version ranges" testSetAffectedVersionRangesReplaces
+    , testThis "Advisory previews tell GHC components from packages" testAdvisoryPreviewsByComponentKind
     ]
 
 getBiscuitHaskell :: RequireCallStack => TestEff Package
@@ -77,7 +79,6 @@ seedAdvisory hsec details modified = do
             , aliases = Vector.empty
             , related = Vector.empty
             , advisoryReferences = References Vector.empty
-            , pandoc = Pandoc nullMeta []
             , html = "<p>x</p>"
             , summary = "test advisory"
             , details
@@ -108,11 +109,14 @@ seedAffectedPackage advisoryId packageId cvss = do
         AffectedPackageDAO
           { affectedPackageId
           , advisoryId
-          , packageId
+          , packageId = Just packageId
           , cvss
           , architectures = Nothing
           , operatingSystems = Nothing
-          , declarations = Vector.empty
+          , componentKind = RepositoryPackageKind
+          , namespace = Just "local-hackage"
+          , affectedComponent = "biscuit-haskell"
+          , declarations = Aeson Vector.empty
           }
   withReadWritePool pool (Update.setAdvisoryAffectedPackages advisoryId [(dao, [])])
   pure affectedPackageId
@@ -131,11 +135,14 @@ testSetAdvisoryAffectedPackagesKeepsSamePackageEntries = do
           AffectedPackageDAO
             { affectedPackageId
             , advisoryId
-            , packageId = package.packageId
+            , packageId = Just package.packageId
             , cvss
             , architectures = Nothing
             , operatingSystems = Nothing
-            , declarations = Vector.empty
+            , componentKind = RepositoryPackageKind
+            , namespace = Just "local-hackage"
+            , affectedComponent = "biscuit-haskell"
+            , declarations = Aeson Vector.empty
             }
   let mkRange affectedPackageId fixed = do
         affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
@@ -182,11 +189,14 @@ testSetAdvisoryAffectedPackagesReplaces = do
           AffectedPackageDAO
             { affectedPackageId
             , advisoryId
-            , packageId = package.packageId
+            , packageId = Just package.packageId
             , cvss
             , architectures = Nothing
             , operatingSystems = Nothing
-            , declarations = Vector.empty
+            , componentKind = RepositoryPackageKind
+            , namespace = Just "local-hackage"
+            , affectedComponent = "biscuit-haskell"
+            , declarations = Aeson Vector.empty
             }
       mkRange affectedPackageId fixed = do
         affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
@@ -273,3 +283,68 @@ testSetAffectedVersionRangesReplaces = do
         "SELECT introduced_version, fixed_version FROM affected_version_ranges WHERE affected_package_id = ?"
         (Only affectedPackageId)
   assertEqual_ [(mkVersion [1, 0, 0], Just (mkVersion [2, 1, 0]))] (ranges :: [(Version, Maybe Version)])
+
+testAdvisoryPreviewsByComponentKind :: RequireCallStack => TestEff ()
+testAdvisoryPreviewsByComponentKind = do
+  package <- getBiscuitHaskell
+  advisoryId <- seedAdvisory (hsecFor 9994) "v1" (UTCTime (fromGregorian 2026 3 1) 0)
+  cvss <- assertRight (parseCVSS "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H")
+  FloraEnv{pool} <- Reader.ask
+  withReadWritePool pool $
+    execute
+      "UPDATE security_advisories SET summary = 'componentkindpreview overflow' WHERE advisory_id = ?"
+      (Only advisoryId)
+
+  let mkEntry componentKind namespace affectedComponent packageId = do
+        affectedPackageId <- AffectedPackageId <$> liftIO UUID.nextRandom
+        affectedVersionId <- AffectedVersionId <$> liftIO UUID.nextRandom
+        pure
+          ( AffectedPackageDAO
+              { affectedPackageId
+              , advisoryId
+              , packageId
+              , cvss
+              , architectures = Nothing
+              , operatingSystems = Nothing
+              , componentKind
+              , namespace
+              , affectedComponent
+              , declarations = Aeson Vector.empty
+              }
+          ,
+            [ AffectedVersionRangeDAO
+                { affectedVersionId
+                , affectedPackageId
+                , introducedVersion = mkVersion [1, 0, 0]
+                , fixedVersion = Nothing
+                }
+            ]
+          )
+      render preview =
+        (affectedComponentLabel preview.component, affectedComponentPackage preview.component)
+      rendered = List.sortOn fst . Vector.toList . Vector.map render
+  ghcRts <- mkEntry GHCComponentKind Nothing "rts" (Just package.packageId)
+  ghcCompiler <- mkEntry GHCComponentKind Nothing "ghc" (Just package.packageId)
+  unknownPackage <- mkEntry RepositoryPackageKind (Just "hackage") "not-in-flora" Nothing
+  knownPackage <- mkEntry RepositoryPackageKind (Just "local-hackage") "biscuit-haskell" (Just package.packageId)
+  withReadWritePool pool $
+    Update.setAdvisoryAffectedPackages advisoryId [ghcRts, ghcCompiler, unknownPackage, knownPackage]
+
+  let biscuitLink = Just (Namespace "local-hackage", PackageName "biscuit-haskell")
+      ghcLink = Just (ghcPackageNamespace, ghcPackageName)
+  found <- withReadOnlyPool pool $ Query.searchInAdvisories (0, 10) "componentkindpreview"
+  assertEqual_
+    [ ("@hackage/not-in-flora", Nothing)
+    , ("@local-hackage/biscuit-haskell", biscuitLink)
+    , ("GHC: ghc", ghcLink)
+    , ("GHC: rts", ghcLink)
+    ]
+    (rendered found)
+
+  ofPackage <- withReadOnlyPool pool $ Query.getAdvisoryPreviewsByPackageId package.packageId
+  assertEqual_
+    [ ("@local-hackage/biscuit-haskell", biscuitLink)
+    , ("GHC: ghc", ghcLink)
+    , ("GHC: rts", ghcLink)
+    ]
+    (rendered (Vector.filter (\preview -> preview.hsecId == hsecFor 9994) ofPackage))

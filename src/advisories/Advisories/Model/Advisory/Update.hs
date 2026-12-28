@@ -33,7 +33,6 @@ upsertAdvisory advisoryDAO =
                , aliases = EXCLUDED.aliases
                , related = EXCLUDED.related
                , advisory_references = EXCLUDED.advisory_references
-               , pandoc = EXCLUDED.pandoc
                , html = EXCLUDED.html
                , summary = EXCLUDED.summary
                , details = EXCLUDED.details
