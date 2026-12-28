@@ -4,16 +4,7 @@ DELETE FROM affected_packages;
 
 DELETE FROM security_advisories;
 
-CREATE UNIQUE INDEX
-  ON security_advisories (hsec_id);
-
-DO $$
-BEGIN
-  CREATE TYPE affected_component_kind AS ENUM ('repository_package', 'ghc_component');
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
-END
-$$;
+CREATE TYPE affected_component_kind AS ENUM ('repository_package', 'ghc_component');
 
 ALTER TABLE affected_packages
     ALTER COLUMN package_id DROP NOT NULL
