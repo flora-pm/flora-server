@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## 1.1.4 -- 2026-12-28
+
+### Significant changes
+
+- Make the advisories import repeatable [#1343](https://github.com/flora-pm/flora-server/pull/1343)
+
+- Rework the storage and the import of security advisories [#1220](https://github.com/flora-pm/flora-server/pull/1220)
+
+### Other changes
+
+- Convert READMEs and changelogs according to their file format [#326](https://github.com/flora-pm/flora-server/issues/326) [#1405](https://github.com/flora-pm/flora-server/pull/1405)
+
+  The README and changelog of a release are converted as Markdown only when the file name in the cabal file ends with `.md` or `.markdown`. Other files, such as `.txt`, are shown as plain text.
+
+- Store tested-with compiler versions as a version_multirange [#1399](https://github.com/flora-pm/flora-server/pull/1399)
+
+  We now store versions as a custom "multi range" type. This allows us to bypass the limitations of PostgreSQL's comparison on arrays that do not have the same dimensions (4 version components vs. 3).
+
+- Use senbei for cookie handling [#1400](https://github.com/flora-pm/flora-server/pull/1400)
+
+  Replace `cookie` with `senbei` to read and write the session and theme cookies.
+
+- Sort category page packages by upload date [#1388](https://github.com/flora-pm/flora-server/issues/1388) [#1389](https://github.com/flora-pm/flora-server/pull/1389)
+- Use the servant-effectful package [#1390](https://github.com/flora-pm/flora-server/pull/1390)
+- Add support for Hooks build type [#1421](https://github.com/flora-pm/flora-server/issues/1421) [#1422](https://github.com/flora-pm/flora-server/pull/1422)
+- Import the system dependencies of a release [#496](https://github.com/flora-pm/flora-server/issues/496) [#1148](https://github.com/flora-pm/flora-server/pull/1148)
+
 ## 1.1.3 -- 2026-10-28
 
 - Remove Docusaurus in favour of https://docs.flora.pm [1378](https://github.com/flora-pm/flora-server/pull/1378)
